@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { withRemoteControl } from "../dev-env/src/remote";
 import { parseConfig, statusOf } from "../dev-env/src/servers/config";
 import { renderServers } from "../dev-env/src/servers/render";
 import { groupAgents, renderMenu, renderPanel, visibleOrder } from "../dev-env/src/webview/render";
@@ -85,6 +86,22 @@ describe("background jobs", () => {
     expect(t.runningJobs()).toBe(1); // an event of a job that goes on
     t.feed(line({ type: "user", message: { content: "<task-notification> <task-id>b1</task-id> <status>completed</status> </task-notification>" } }));
     expect(t.runningJobs()).toBe(0);
+  });
+});
+
+describe("remote control", () => {
+  it("flips the setting and keeps the others", () => {
+    const on = withRemoteControl('{"env":{"A":"1"},"model":"x"}', true);
+    expect(JSON.parse(on)).toEqual({ env: { A: "1" }, model: "x", remoteControlAtStartup: true });
+    expect(JSON.parse(withRemoteControl(on, false))).toEqual({ env: { A: "1" }, model: "x" });
+    expect(JSON.parse(withRemoteControl("", true))).toEqual({ remoteControlAtStartup: true });
+    expect(() => withRemoteControl("{ broken", true)).toThrow();
+    expect(() => withRemoteControl("[1]", true)).toThrow();
+  });
+  it("draws a phone button per row, blue when it is on for all sessions", () => {
+    const state = { updatedAt: 0, projectsDir: "", projects: [], agents: [{ sessionId: "1", live: true, status: "idle", name: "A", autoName: "A", nameIsUser: false, project: "p", autoProject: "p", projectIsUser: false, priority: false, cwd: "", urls: [], processes: [], outputs: [], lastEventAt: 1 } as AgentInfo] };
+    expect(renderPanel(state, false, new Set())).toContain('class="tag-btn phone-btn" data-act="remote"');
+    expect(renderPanel(state, false, new Set(), undefined, true)).toContain('class="tag-btn phone-btn user" data-act="remote"');
   });
 });
 

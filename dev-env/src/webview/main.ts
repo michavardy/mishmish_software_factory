@@ -16,6 +16,7 @@ const collapsed = new Set<string>(vscode.getState()?.collapsed ?? []);
 let state: State | undefined;
 let isStale = false;
 let currentId: string | undefined;
+let remoteAll = false;
 let lastHtml = "";
 /** While the user edits a name, picks a project or drags a row, the table is not redrawn under their hands. */
 let busy = false;
@@ -30,7 +31,7 @@ function elementOf(e: Event): Element | null {
 
 function draw(): void {
   if (busy) return;
-  const html = renderPanel(state, isStale, collapsed, currentId);
+  const html = renderPanel(state, isStale, collapsed, currentId, remoteAll);
   // Drawing only on change keeps the spinner and the flashing dot from restarting every two seconds.
   if (html === lastHtml) return;
   lastHtml = html;
@@ -182,6 +183,11 @@ root.addEventListener("click", (e) => {
   if (act.dataset.act === "project") {
     e.stopPropagation();
     openMenu(act, agent);
+  } else if (act.dataset.act === "remote") {
+    e.stopPropagation();
+    currentId = agent.sessionId;
+    draw();
+    vscode.postMessage({ type: "remote", sessionId: agent.sessionId });
   } else if (act.dataset.act === "archive") {
     e.stopPropagation();
     vscode.postMessage({ type: "archive", sessionId: agent.sessionId });
@@ -251,6 +257,7 @@ window.addEventListener("message", (e: MessageEvent) => {
   state = e.data.state;
   isStale = !!e.data.isStale;
   currentId = e.data.currentId;
+  remoteAll = !!e.data.remoteAll;
   draw();
 });
 

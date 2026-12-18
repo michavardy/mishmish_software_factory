@@ -19,7 +19,7 @@ The pull request link also needs the [GitHub command line tool](https://cli.gith
 
    ```
    code --install-extension session-ux-0.1.5.vsix
-   code --install-extension dev-env-0.6.0.vsix
+   code --install-extension dev-env-0.7.0.vsix
    ```
 
    You can also use "Extensions: Install from VSIX…" from the VS Code command palette.
@@ -105,7 +105,7 @@ Each row is one Claude Code session.
 | Status | Spinner: working. Pulsing blue: the turn is over, but a background job it started (a long command, a monitor, a sub-agent) still runs; when the job ends Claude carries on, and the dot turns green when it finishes. Flashing yellow: the agent needs something from you. Red: broken (an API error, or it stopped in the middle of a task). Green: finished within the last minute. Grey ring: idle. Hover for details. |
 | Star | Click to mark high priority. The star turns yellow and the row moves to the top. |
 | Name | The name from Session UX. Double-click to change it. Clear it to go back to the automatic name. |
-| Branch | A tag icon, a bin icon, then the git branch, and the worktree when the session works in one. Click the tag to pick another project from a list, or type a new name and press + to add a project that has no folder. The tag is blue when you chose the project yourself. Click the bin to archive the session (see below). |
+| Branch | A tag icon, a phone icon, a bin icon, then the git branch, and the worktree when the session works in one. Click the tag to pick another project from a list, or type a new name and press + to add a project that has no folder. The tag is blue when you chose the project yourself. Click the phone to continue the session on your phone, and the bin to archive it (both below). |
 | Web app | Address and port of a web app the session serves. |
 | GitHub | The GitHub mark opens the repository. A pull request of the branch shows next to it as a link. |
 | Process | Process id and a short description. Hover for the full command. |
@@ -132,6 +132,13 @@ They step through the sessions that were started in the folders of this window, 
 They work everywhere except in a text editor and in a terminal, where Ctrl+B keeps its usual job.
 If the selection or the keys misbehave, `~/.claude/session-ux/dev-env.log` records each tab change and each jump.
 To use other keys, search for "Dev Env:" in "Preferences: Open Keyboard Shortcuts".
+
+### Continuing on your phone
+
+Claude Code's Remote Control lets the Claude phone app, or claude.ai/code, drive a session that runs on this computer. The computer and VS Code must stay on, and it needs a paid Claude plan signed in with `/login`.
+
+- The phone icon in a row brings that session to the front and copies `/remote-control`. Press Ctrl+V, then Enter, in the prompt. Claude Code accepts this command only from the session's own prompt, so Dev Env cannot send it for you.
+- The phone button in the title of the Agents section turns Remote Control on or off for all sessions. It sets `remoteControlAtStartup` in `~/.claude/settings.json` and keeps every other setting. While it is on, the phone icons in the rows are blue.
 
 ### Archiving a session
 

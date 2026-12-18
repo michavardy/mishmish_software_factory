@@ -402,3 +402,6 @@ code {
 .trash-btn:hover {
   color: var(--vscode-errorForeground);
 }
+.phone-btn {
+  margin-right: 0;
+}

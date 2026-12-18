@@ -7,6 +7,7 @@ import * as path from "path";
 import { applyOverrides } from "../../shared/overrides";
 import { addProject, DATA_DIR, readOverrides, readState, setOverride, STATE_FILE } from "../../shared/store";
 import { State } from "../../shared/types";
+import { isRemoteControlOn, REMOTE_COMMAND, setRemoteControl } from "./remote";
 import { ServerManager, ServersView } from "./servers/manager";
 import { visibleOrder } from "./webview/render";
 
@@ -19,6 +20,7 @@ type FromPanel =
   | { type: "project"; sessionId: string; project: string; isNew?: boolean }
   | { type: "priority"; sessionId: string; priority: boolean }
   | { type: "archive"; sessionId: string }
+  | { type: "remote"; sessionId: string }
   | { type: "openUrl"; url: string }
   | { type: "openFile"; path: string; external?: boolean };
 
@@ -92,10 +94,11 @@ class AgentsView implements vscode.WebviewViewProvider {
     // Session UX rewrites the file every few seconds. An old file means it is not running.
     const isStale = !state || now - state.updatedAt > 20_000;
     const currentId = this.currentId(state);
-    const body = JSON.stringify([state?.agents, state?.projects, isStale, currentId]);
+    const remoteAll = isRemoteControlOn();
+    const body = JSON.stringify([state?.agents, state?.projects, isStale, currentId, remoteAll]);
     if (!force && body === this.lastSent) return;
     this.lastSent = body;
-    void this.view.webview.postMessage({ type: "state", state, isStale, currentId });
+    void this.view.webview.postMessage({ type: "state", state, isStale, currentId, remoteAll });
   }
 
   /** Another tab came to the front: mark its row at once. */
@@ -159,6 +162,35 @@ class AgentsView implements vscode.WebviewViewProvider {
       log(`open ${sessionId} failed: ${e?.message ?? e}`);
       void vscode.window.showWarningMessage(`Dev Env: could not open the session. ${e?.message ?? e}`);
     }
+  }
+
+  /**
+   * Readies one session for the phone. Claude Code turns Remote Control on only from the session's own prompt,
+   * so this opens the session and leaves the command on the clipboard for the user to paste.
+   */
+  async remote(sessionId: string): Promise<void> {
+    await vscode.env.clipboard.writeText(REMOTE_COMMAND);
+    await this.open(sessionId);
+    log(`remote control offered for ${sessionId}`);
+    void vscode.window.showInformationMessage(`Dev Env: ${REMOTE_COMMAND} is copied. Press Ctrl+V, then Enter, in the prompt to continue this session on your phone.`);
+  }
+
+  /** Turns Remote Control for every session on or off, in Claude Code's user settings. */
+  async toggleRemoteAll(): Promise<void> {
+    const on = !isRemoteControlOn();
+    try {
+      setRemoteControl(on);
+    } catch (e: any) {
+      void vscode.window.showErrorMessage(`Dev Env: could not change ~/.claude/settings.json. ${e?.message ?? e}`);
+      return;
+    }
+    log(`remote control for all sessions ${on ? "on" : "off"}`);
+    this.push();
+    void vscode.window.showInformationMessage(
+      on
+        ? "Dev Env: Remote Control is on for all sessions. New sessions show up in the Claude phone app. For a session that is already open, use its phone icon if it does not show there."
+        : "Dev Env: Remote Control at startup is off. Sessions that are connected now stay connected until they are closed.",
+    );
   }
 
   /** The state as the panel shows it: with the user's choices, without archived sessions. */
@@ -237,6 +269,9 @@ class AgentsView implements vscode.WebviewViewProvider {
         if (m.isNew) addProject(m.project);
         setOverride(m.sessionId, { project: m.project || undefined });
         break;
+      case "remote":
+        void this.remote(m.sessionId);
+        return;
       case "archive":
         void this.archive(m.sessionId);
         return;
@@ -264,6 +299,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("devEnv.previousAgent", () => provider.jump(-1)),
     vscode.commands.registerCommand("devEnv.archiveAgent", () => provider.archive()),
     vscode.commands.registerCommand("devEnv.newAgent", () => provider.newSession()),
+    vscode.commands.registerCommand("devEnv.remoteControlAll", () => provider.toggleRemoteAll()),
     vscode.window.tabGroups.onDidChangeTabs(() => provider.tabChanged()),
     vscode.window.tabGroups.onDidChangeTabGroups(() => provider.tabChanged()),
   );

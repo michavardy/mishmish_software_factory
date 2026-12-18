@@ -2,7 +2,7 @@
   "name": "dev-env",
   "displayName": "Dev Env",
   "description": "A side panel that lists every Claude Code session as an agent, and starts, stops and watches your local servers.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "mishmish",
   "license": "MIT",
   "repository": {
@@ -58,6 +58,11 @@
       {
         "command": "devEnv.previousAgent",
         "title": "Dev Env: Go to previous agent"
+      },
+      {
+        "command": "devEnv.remoteControlAll",
+        "title": "Dev Env: Turn Remote Control (phone) on or off for all sessions",
+        "icon": "$(device-mobile)"
       },
       {
         "command": "devEnv.newAgent",
@@ -116,6 +121,11 @@
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "devEnv.remoteControlAll",
+          "when": "view == devEnv.agents",
+          "group": "navigation@1"
+        },
         {
           "command": "devEnv.servers.startAll",
           "when": "view == devEnv.servers",

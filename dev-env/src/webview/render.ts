@@ -26,16 +26,23 @@ const TAG_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="t
 /** A waste bin: the button that archives the session. */
 const TRASH_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" d="M2.5 4.2h11M6.2 4.2V2.6h3.6v1.6M3.9 4.2l.6 9c0 .5.4.9.9.9h5.2c.5 0 .9-.4.9-.9l.6-9M6.7 6.8v4.6M9.3 6.8v4.6"/></svg>`;
 
+/** A phone: the button that puts the session under Remote Control. */
+const PHONE_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="4.2" y="1.6" width="7.6" height="12.8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7 12.2h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+
 function link(label: string, attrs: string, title = ""): string {
   return `<a href="#" ${attrs}${title ? ` title="${esc(title)}"` : ""}>${esc(label)}</a>`;
 }
 
-function row(a: AgentInfo, isCurrent: boolean): string {
+function row(a: AgentInfo, isCurrent: boolean, remoteAll: boolean): string {
   const status = `<span class="status ${a.status}" title="${esc(STATUS_LABEL[a.status] + (a.statusDetail ? ": " + a.statusDetail : ""))}"></span>`;
   const star = `<button class="star${a.priority ? " on" : ""}" data-act="star" title="${a.priority ? "High priority. Click to remove." : "Click to mark as high priority"}">${a.priority ? "★" : "☆"}</button>`;
   const name = `<span class="name${a.nameIsUser ? " user" : ""}" data-act="name" title="${esc(a.nameIsUser ? `Your name. Automatic name: ${a.autoName}` : "Double-click to rename")}">${esc(a.name)}</span>`;
 
   let branch = `<button class="tag-btn${a.projectIsUser ? " user" : ""}" data-act="project" title="${esc(`Project: ${a.project}${a.projectIsUser ? " (set by you)" : ""}. Click to change.`)}" aria-label="Change project">${TAG_ICON}</button>`;
+  const phoneTitle = remoteAll
+    ? "Remote Control is on for all sessions, so this one can be continued from your phone. Click to turn it on by hand if it does not show there."
+    : "Continue on your phone: opens the session and copies /remote-control. Paste it in the prompt and press Enter.";
+  branch += `<button class="tag-btn phone-btn${remoteAll ? " user" : ""}" data-act="remote" title="${esc(phoneTitle)}" aria-label="Remote Control">${PHONE_ICON}</button>`;
   branch += `<button class="tag-btn trash-btn" data-act="archive" title="Archive: close this session's tab and take it off this list. Ctrl+B then Delete does the same for the marked row." aria-label="Archive session">${TRASH_ICON}</button>`;
   if (a.git?.branch) {
     branch += ` <span class="branch" title="${esc(a.git.branch)}">${esc(a.git.branch)}</span>`;
@@ -77,7 +84,7 @@ export function groupAgents(agents: AgentInfo[]): [string, AgentInfo[]][] {
   });
 }
 
-export function renderPanel(state: State | undefined, isStale: boolean, collapsed: ReadonlySet<string>, currentId?: string): string {
+export function renderPanel(state: State | undefined, isStale: boolean, collapsed: ReadonlySet<string>, currentId?: string, remoteAll = false): string {
   let html = "";
   if (isStale) {
     html += `<div class="hint">Session UX is not running, so this list is not being updated. Install or enable the <b>Session UX</b> extension, then reload the window.</div>`;
@@ -90,7 +97,7 @@ export function renderPanel(state: State | undefined, isStale: boolean, collapse
     const isClosed = collapsed.has(project);
     html += `<tbody class="group${isClosed ? " collapsed" : ""}" data-project="${esc(project)}">`;
     html += `<tr class="group-row" data-act="fold"><td colspan="${COLUMNS.length}"><span class="twisty">${isClosed ? "▸" : "▾"}</span> ${esc(project)} <span class="count">${list.length}</span></td></tr>`;
-    if (!isClosed) html += list.map((a) => row(a, a.sessionId === currentId)).join("");
+    if (!isClosed) html += list.map((a) => row(a, a.sessionId === currentId, remoteAll)).join("");
     html += `</tbody>`;
   }
   return html + `</table>`;
