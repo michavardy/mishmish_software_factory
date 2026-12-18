@@ -14,7 +14,10 @@ const STATUS_LABEL: Record<AgentStatus, string> = {
 };
 const STATUS_ORDER: Record<AgentStatus, number> = { "needs-user": 0, broken: 1, working: 2, done: 3, idle: 4 };
 
-const COLUMNS = ["", "", "Name", "Project", "Branch", "Web app", "GitHub", "Process", "Logs", "Output"];
+const COLUMNS = ["", "", "Name", "Branch", "Web app", "GitHub", "Process", "Logs", "Output"];
+
+/** The GitHub mark. */
+const GITHUB_ICON = `<svg class="gh" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>`;
 
 function link(label: string, attrs: string, title = ""): string {
   return `<a href="#" ${attrs}${title ? ` title="${esc(title)}"` : ""}>${esc(label)}</a>`;
@@ -24,7 +27,6 @@ function row(a: AgentInfo): string {
   const status = `<span class="status ${a.status}" title="${esc(STATUS_LABEL[a.status] + (a.statusDetail ? ": " + a.statusDetail : ""))}"></span>`;
   const star = `<button class="star${a.priority ? " on" : ""}" data-act="star" title="${a.priority ? "High priority. Click to remove." : "Click to mark as high priority"}">${a.priority ? "★" : "☆"}</button>`;
   const name = `<span class="name${a.nameIsUser ? " user" : ""}" data-act="name" title="${esc(a.nameIsUser ? `Your name. Automatic name: ${a.autoName}` : "Double-click to rename")}">${esc(a.name)}</span>`;
-  const project = `<button class="project${a.projectIsUser ? " user" : ""}" data-act="project" title="Click to change the project">${esc(a.project)} <span class="caret">▾</span></button>`;
 
   let branch = "";
   if (a.git?.branch) {
@@ -33,7 +35,10 @@ function row(a: AgentInfo): string {
   }
   const web = a.urls.map((u) => link(u.replace("http://", ""), `data-url="${esc(u)}"`, u)).join(" ");
   const gh: string[] = [];
-  if (a.git?.repoUrl) gh.push(link(a.git.isGithub ? "repo" : "remote", `data-url="${esc(a.git.repoUrl)}"`, a.git.repoUrl));
+  if (a.git?.repoUrl) {
+    const attrs = `data-url="${esc(a.git.repoUrl)}" title="${esc(a.git.repoUrl)}"`;
+    gh.push(a.git.isGithub ? `<a href="#" class="icon-link" aria-label="Open the repository on GitHub" ${attrs}>${GITHUB_ICON}</a>` : link("remote", attrs));
+  }
   if (a.git?.prUrl) gh.push(link(`PR #${a.git.prNumber ?? ""}`, `data-url="${esc(a.git.prUrl)}"`, a.git.prUrl));
   const procs = a.processes.map((p) => `<div class="proc" title="${esc(p.command)}"><span class="pid">${p.pid}</span> ${esc(p.summary)}</div>`).join("");
   const logs = a.processes
@@ -42,7 +47,7 @@ function row(a: AgentInfo): string {
     .join("");
   const output = a.outputSummaryPath ? link(`${a.outputs.length} file${a.outputs.length === 1 ? "" : "s"}`, `data-file="${esc(a.outputSummaryPath)}" data-external="1"`, "Open a page with the images and HTML this session produced") : "";
 
-  const cells = [status, star, name, project, branch, web, gh.join(" "), procs, logs, output];
+  const cells = [status, star, name, branch, web, gh.join(" "), procs, logs, output];
   return `<tr class="agent${a.live ? "" : " closed"}" draggable="true" data-id="${esc(a.sessionId)}">${cells.map((c, i) => `<td class="c${i}">${c}</td>`).join("")}</tr>`;
 }
 
@@ -81,16 +86,4 @@ export function renderPanel(state: State | undefined, isStale: boolean, collapse
     html += `</tbody>`;
   }
   return html + `</table>`;
-}
-
-/** The project menu: a box to find or add a project, then the list. */
-export function renderMenu(a: AgentInfo, projects: string[], filter: string): string {
-  const f = filter.trim().toLowerCase();
-  const shown = projects.filter((p) => !f || p.toLowerCase().includes(f));
-  const exact = projects.some((p) => p.toLowerCase() === f);
-  let items = "";
-  if (a.projectIsUser && !f) items += `<li data-project="" class="auto">Automatic: ${esc(a.autoProject)}</li>`;
-  if (f && !exact) items += `<li data-project="${esc(filter.trim())}" data-new="1" class="new">+ New project “${esc(filter.trim())}”</li>`;
-  items += shown.map((p) => `<li data-project="${esc(p)}"${p === a.project ? ' class="current"' : ""}>${esc(p)}</li>`).join("");
-  return items;
 }

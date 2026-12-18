@@ -53,8 +53,8 @@ td.c1 {
   padding: 0 2px;
   width: 16px;
 }
-td.c7,
-td.c8 {
+td.c6,
+td.c7 {
   line-height: 1.5;
 }
 
@@ -175,8 +175,7 @@ tr.agent.dragging {
 .name.user {
   font-weight: 600;
 }
-.name-input,
-.menu input {
+.name-input {
   font: inherit;
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
@@ -184,87 +183,7 @@ tr.agent.dragging {
   border-radius: 2px;
   padding: 1px 4px;
   outline: none;
-}
-.name-input {
   width: 180px;
-}
-
-/* Project picker */
-button.project {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  padding: 0 4px;
-}
-button.project:hover {
-  border-color: var(--vscode-dropdown-border, var(--vscode-contrastBorder, #555));
-  background: var(--vscode-dropdown-background);
-}
-button.project.user {
-  font-weight: 600;
-}
-.caret {
-  font-size: 10px;
-  color: var(--vscode-descriptionForeground);
-}
-.menu {
-  position: fixed;
-  z-index: 10;
-  width: 220px;
-  background: var(--vscode-menu-background, var(--vscode-dropdown-background));
-  color: var(--vscode-menu-foreground, var(--vscode-foreground));
-  border: 1px solid var(--vscode-menu-border, var(--vscode-dropdown-border, #555));
-  border-radius: 4px;
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.4));
-}
-.menu-top {
-  display: flex;
-  gap: 4px;
-  padding: 6px;
-}
-.menu input {
-  flex: 1;
-  min-width: 0;
-}
-.menu .add {
-  width: 24px;
-  cursor: pointer;
-  font: inherit;
-  font-weight: 600;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-  border: 0;
-  border-radius: 2px;
-}
-.menu .add:hover {
-  background: var(--vscode-button-hoverBackground);
-}
-.menu ul {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 4px;
-  max-height: 220px;
-  overflow-y: auto;
-}
-.menu li {
-  padding: 3px 10px;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.menu li:hover {
-  background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
-  color: var(--vscode-menu-selectionForeground, inherit);
-}
-.menu li.current {
-  font-weight: 600;
-}
-.menu li.new,
-.menu li.auto {
-  color: var(--vscode-textLink-foreground);
 }
 
 .branch {
@@ -293,4 +212,15 @@ a {
 }
 a:hover {
   text-decoration: underline;
+}
+.icon-link {
+  display: inline-block;
+  color: var(--vscode-foreground);
+  opacity: 0.8;
+  vertical-align: middle;
+  line-height: 0;
+}
+.icon-link:hover {
+  opacity: 1;
+  color: var(--vscode-textLink-foreground);
 }

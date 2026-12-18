@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupAgents, renderMenu, renderPanel } from "../dev-env/src/webview/render";
+import { groupAgents, renderPanel } from "../dev-env/src/webview/render";
 import { withBand, withoutBand } from "../session_ux/src/promptBox";
 import { remoteToWeb } from "../shared/git";
 import { pickProject, shortName } from "../shared/naming";
@@ -157,13 +157,11 @@ describe("panel", () => {
     const html = renderPanel(state, false, new Set(["alpha"]));
     expect(html).toContain('class="status needs-user"');
     expect(html).toContain("PR #3");
+    expect(html).toContain('class="icon-link"'); // the GitHub mark, not the word "repo"
+    expect(html).not.toContain(">Project<"); // the group heading already names the project
     expect(html).not.toContain("<b>one</b>");
     expect(html).not.toContain('data-id="1"');
     expect(renderPanel(state, false, new Set())).toContain("&lt;b&gt;one&lt;/b&gt;");
     expect(renderPanel(undefined, true, new Set())).toContain("Session UX is not running");
-  });
-  it("offers a new project when the typed name matches none", () => {
-    expect(renderMenu(agents[0], ["alpha", "beta"], "gam")).toContain('data-new="1"');
-    expect(renderMenu(agents[0], ["alpha", "beta"], "ALPHA")).not.toContain("data-new");
   });
 });

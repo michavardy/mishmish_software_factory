@@ -19,7 +19,7 @@ The pull request link also needs the [GitHub command line tool](https://cli.gith
 
    ```
    code --install-extension session-ux-0.1.0.vsix
-   code --install-extension dev-env-0.1.0.vsix
+   code --install-extension dev-env-0.1.1.vsix
    ```
 
    You can also use "Extensions: Install from VSIX…" from the VS Code command palette.
@@ -105,15 +105,15 @@ Each row is one Claude Code session.
 | Status | Spinner: working. Flashing yellow: the agent needs something from you. Red: broken (an API error, or it stopped in the middle of a task). Green: finished within the last minute. Grey ring: idle. Hover for details. |
 | Star | Click to mark high priority. The star turns yellow and the row moves to the top. |
 | Name | The name from Session UX. Double-click to change it. Clear it to go back to the automatic name. |
-| Project | The project from Session UX. Click to pick another, or type a new name and press + to add a project that has no folder. |
 | Branch | Git branch, and the worktree when the session works in one. |
 | Web app | Address and port of a web app the session serves. |
-| GitHub | Links to the repository and to the pull request of the branch. |
+| GitHub | The GitHub mark opens the repository. A pull request of the branch shows next to it as a link. |
 | Process | Process id and a short description. Hover for the full command. |
 | Logs | Opens the output of a process that the session started in the background. |
 | Output | Opens a page with the images and HTML files the session wrote. |
 
-Rows are grouped by project. Click a project to fold it. Drag a row onto another project to move the agent there.
+Rows are grouped by project, as Session UX found it. Click a project to fold it. Drag a row onto another project to move the agent there.
+To move an agent to a project that is not in the list, click the session in the status bar and choose "Change project".
 
 ## How the two fit together
 

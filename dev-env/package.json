@@ -2,7 +2,7 @@
   "name": "dev-env",
   "displayName": "Dev Env",
   "description": "A side panel that lists every Claude Code session as an agent: status, name, project, priority, branch, links, processes, logs and outputs.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "mishmish",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/michavardy/mishmish_software_factory" },
