@@ -19,6 +19,9 @@ const COLUMNS = ["", "", "Name", "Branch", "Web app", "GitHub", "Process", "Logs
 /** The GitHub mark. */
 const GITHUB_ICON = `<svg class="gh" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>`;
 
+/** A luggage-tag outline: the button that opens the project menu. */
+const TAG_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M1.7 8.6V2.9c0-.7.5-1.2 1.2-1.2h5.7c.3 0 .6.1.8.3l5 5c.5.5.5 1.2 0 1.7l-5.7 5.7c-.5.5-1.2.5-1.7 0l-5-5c-.2-.2-.3-.5-.3-.8z"/><circle cx="5" cy="5" r="1.1" fill="currentColor"/></svg>`;
+
 function link(label: string, attrs: string, title = ""): string {
   return `<a href="#" ${attrs}${title ? ` title="${esc(title)}"` : ""}>${esc(label)}</a>`;
 }
@@ -28,9 +31,9 @@ function row(a: AgentInfo, isCurrent: boolean): string {
   const star = `<button class="star${a.priority ? " on" : ""}" data-act="star" title="${a.priority ? "High priority. Click to remove." : "Click to mark as high priority"}">${a.priority ? "★" : "☆"}</button>`;
   const name = `<span class="name${a.nameIsUser ? " user" : ""}" data-act="name" title="${esc(a.nameIsUser ? `Your name. Automatic name: ${a.autoName}` : "Double-click to rename")}">${esc(a.name)}</span>`;
 
-  let branch = "";
+  let branch = `<button class="tag-btn${a.projectIsUser ? " user" : ""}" data-act="project" title="${esc(`Project: ${a.project}${a.projectIsUser ? " (set by you)" : ""}. Click to change.`)}" aria-label="Change project">${TAG_ICON}</button>`;
   if (a.git?.branch) {
-    branch = `<span class="branch" title="${esc(a.git.branch)}">${esc(a.git.branch)}</span>`;
+    branch += ` <span class="branch" title="${esc(a.git.branch)}">${esc(a.git.branch)}</span>`;
     if (a.git.worktree) branch += ` <span class="tag" title="Linked worktree">worktree ${esc(a.git.worktree)}</span>`;
   }
   const web = a.urls.map((u) => link(u.replace("http://", ""), `data-url="${esc(u)}"`, u)).join(" ");
@@ -93,4 +96,16 @@ export function visibleOrder(agents: AgentInfo[], collapsed: ReadonlySet<string>
   return groupAgents(agents.slice())
     .filter(([project]) => !collapsed.has(project))
     .flatMap(([, list]) => list.map((a) => a.sessionId));
+}
+
+/** The project menu: a box to find or add a project, then the list. */
+export function renderMenu(a: AgentInfo, projects: string[], filter: string): string {
+  const f = filter.trim().toLowerCase();
+  const shown = projects.filter((p) => !f || p.toLowerCase().includes(f));
+  const exact = projects.some((p) => p.toLowerCase() === f);
+  let items = "";
+  if (a.projectIsUser && !f) items += `<li data-project="" class="auto">Automatic: ${esc(a.autoProject)}</li>`;
+  if (f && !exact) items += `<li data-project="${esc(filter.trim())}" data-new="1" class="new">+ New project “${esc(filter.trim())}”</li>`;
+  items += shown.map((p) => `<li data-project="${esc(p)}"${p === a.project ? ' class="current"' : ""}>${esc(p)}</li>`).join("");
+  return items;
 }

@@ -4,7 +4,8 @@ import * as fs from "fs";
 import * as vscode from "vscode";
 import { agentsOfWindow, pickCurrent, stepId } from "../../shared/current";
 import * as path from "path";
-import { addProject, DATA_DIR, readState, setOverride, STATE_FILE } from "../../shared/store";
+import { applyOverrides } from "../../shared/overrides";
+import { addProject, DATA_DIR, readOverrides, readState, setOverride, STATE_FILE } from "../../shared/store";
 import { State } from "../../shared/types";
 import { visibleOrder } from "./webview/render";
 
@@ -82,7 +83,9 @@ class AgentsView implements vscode.WebviewViewProvider {
   /** Sends the state to the panel when it changed. */
   push(force = false): void {
     if (!this.view?.visible) return;
-    const state: State | undefined = readState();
+    // The user's choices are laid over the state, so a change shows at once and does not snap back until the next scan.
+    const read = readState();
+    const state: State | undefined = read && applyOverrides(read, readOverrides());
     const now = Date.now();
     // Session UX rewrites the file every few seconds. An old file means it is not running.
     const isStale = !state || now - state.updatedAt > 20_000;
@@ -158,6 +161,7 @@ class AgentsView implements vscode.WebviewViewProvider {
         setOverride(m.sessionId, { name: m.name.trim() || undefined });
         break;
       case "project":
+        log(`project of ${m.sessionId} -> "${m.project}"${m.isNew ? " (new)" : ""}`);
         if (m.isNew) addProject(m.project);
         setOverride(m.sessionId, { project: m.project || undefined });
         break;
@@ -172,8 +176,7 @@ class AgentsView implements vscode.WebviewViewProvider {
         else void vscode.window.showTextDocument(vscode.Uri.file(m.path), { preview: true });
         return;
     }
-    // Session UX picks the change up on its next scan, at most two seconds away.
-    setTimeout(() => this.push(), 400);
+    this.push();
   }
 }
 

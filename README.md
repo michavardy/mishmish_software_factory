@@ -18,8 +18,8 @@ The pull request link also needs the [GitHub command line tool](https://cli.gith
 2. Install Session UX first, because Dev Env depends on it. Replace the file names with the ones you downloaded:
 
    ```
-   code --install-extension session-ux-0.1.2.vsix
-   code --install-extension dev-env-0.2.1.vsix
+   code --install-extension session-ux-0.1.3.vsix
+   code --install-extension dev-env-0.3.0.vsix
    ```
 
    You can also use "Extensions: Install from VSIX…" from the VS Code command palette.
@@ -105,7 +105,7 @@ Each row is one Claude Code session.
 | Status | Spinner: working. Flashing yellow: the agent needs something from you. Red: broken (an API error, or it stopped in the middle of a task). Green: finished within the last minute. Grey ring: idle. Hover for details. |
 | Star | Click to mark high priority. The star turns yellow and the row moves to the top. |
 | Name | The name from Session UX. Double-click to change it. Clear it to go back to the automatic name. |
-| Branch | Git branch, and the worktree when the session works in one. |
+| Branch | A tag icon, then the git branch, and the worktree when the session works in one. Click the tag to pick another project from a list, or type a new name and press + to add a project that has no folder. The tag is blue when you chose the project yourself. |
 | Web app | Address and port of a web app the session serves. |
 | GitHub | The GitHub mark opens the repository. A pull request of the branch shows next to it as a link. |
 | Process | Process id and a short description. Hover for the full command. |
@@ -113,7 +113,6 @@ Each row is one Claude Code session.
 | Output | Opens a page with the images and HTML files the session wrote. |
 
 Rows are grouped by project, as Session UX found it. Click a project to fold it. Drag a row onto another project to move the agent there.
-To move an agent to a project that is not in the list, click the session in the status bar and choose "Change project".
 
 ### The session in front, and jumping between sessions
 

@@ -1,6 +1,6 @@
 // The Agents table inside the side panel: draws the state and sends the user's changes to the extension.
 import type { AgentInfo, State } from "../../../shared/types";
-import { renderPanel } from "./render";
+import { renderMenu, renderPanel } from "./render";
 
 interface VsCodeApi {
   postMessage(m: unknown): void;
@@ -17,9 +17,16 @@ let state: State | undefined;
 let isStale = false;
 let currentId: string | undefined;
 let lastHtml = "";
-/** While the user edits a name or drags a row, the table is not redrawn under their hands. */
+/** While the user edits a name, picks a project or drags a row, the table is not redrawn under their hands. */
 let busy = false;
 let dragId: string | undefined;
+let menu: HTMLElement | undefined;
+
+/** The element an event happened on. During a drag the target can be a text node, which has no closest(). */
+function elementOf(e: Event): Element | null {
+  const t = e.target as Node | null;
+  return t instanceof Element ? t : (t?.parentElement ?? null);
+}
 
 function draw(): void {
   if (busy) return;
@@ -83,13 +90,67 @@ function editName(span: HTMLElement, a: AgentInfo): void {
   input.addEventListener("blur", () => finish(true));
 }
 
-function setProject(a: AgentInfo, project: string): void {
+function closeMenu(): void {
+  menu?.remove();
+  menu = undefined;
+  release();
+}
+
+function setProject(a: AgentInfo, project: string, isNew = false): void {
   if (project === a.project) return;
-  vscode.postMessage({ type: "project", sessionId: a.sessionId, project });
+  vscode.postMessage({ type: "project", sessionId: a.sessionId, project, isNew });
   // Show the change at once; the next state from the extension confirms it.
   a.project = project || a.autoProject;
   a.projectIsUser = !!project;
+  if (isNew && state && !state.projects.includes(project)) state.projects.push(project);
   lastHtml = "";
+}
+
+function openMenu(button: HTMLElement, a: AgentInfo): void {
+  closeMenu();
+  busy = true;
+  const el = document.createElement("div");
+  menu = el;
+  el.className = "menu";
+  el.innerHTML = `<div class="menu-top"><input placeholder="Find or add a project"><button class="add" title="Add this as a new project">+</button></div><ul></ul>`;
+  document.body.appendChild(el);
+  const r = button.getBoundingClientRect();
+  el.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - el.offsetWidth - 4))}px`;
+  const below = window.innerHeight - r.bottom;
+  if (below < 180 && r.top > below) el.style.bottom = `${window.innerHeight - r.top + 2}px`;
+  else el.style.top = `${r.bottom + 2}px`;
+
+  const input = el.querySelector("input")!;
+  const list = el.querySelector("ul")!;
+  const fill = () => (list.innerHTML = renderMenu(a, state?.projects ?? [], input.value));
+  fill();
+  input.focus();
+
+  const choose = (project: string, isNew: boolean) => {
+    setProject(a, project, isNew);
+    closeMenu();
+  };
+  const addTyped = () => {
+    const typed = input.value.trim();
+    if (!typed) return;
+    const existing = state?.projects.find((p) => p.toLowerCase() === typed.toLowerCase());
+    choose(existing ?? typed, !existing);
+  };
+  input.addEventListener("input", fill);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeMenu();
+    else if (e.key === "Enter") {
+      // Enter takes the only match, else adds what was typed.
+      const items = list.querySelectorAll<HTMLElement>("li:not(.auto)");
+      if (items.length === 1) choose(items[0].dataset.project ?? "", !!items[0].dataset.new);
+      else addTyped();
+    }
+  });
+  el.querySelector(".add")!.addEventListener("click", addTyped);
+  list.addEventListener("click", (e) => {
+    const li = (e.target as HTMLElement).closest<HTMLElement>("li");
+    if (li) choose(li.dataset.project ?? "", !!li.dataset.new);
+  });
 }
 
 root.addEventListener("click", (e) => {
@@ -118,7 +179,10 @@ root.addEventListener("click", (e) => {
   }
   const agent = agentOf(act);
   if (!agent) return;
-  if (act.dataset.act === "star") {
+  if (act.dataset.act === "project") {
+    e.stopPropagation();
+    openMenu(act, agent);
+  } else if (act.dataset.act === "star") {
     agent.priority = !agent.priority;
     vscode.postMessage({ type: "priority", sessionId: agent.sessionId, priority: agent.priority });
     draw();
@@ -134,9 +198,14 @@ root.addEventListener("dblclick", (e) => {
   }
 });
 
+document.addEventListener("mousedown", (e) => {
+  if (menu && !menu.contains(e.target as Node)) closeMenu();
+});
+window.addEventListener("blur", () => menu && closeMenu());
+
 // Dragging a row onto another project moves the agent there.
 root.addEventListener("dragstart", (e) => {
-  const tr = (e.target as HTMLElement).closest<HTMLElement>("tr.agent");
+  const tr = elementOf(e)?.closest<HTMLElement>("tr.agent");
   if (!tr || !e.dataTransfer) return;
   dragId = tr.dataset.id;
   busy = true;
@@ -147,17 +216,20 @@ root.addEventListener("dragstart", (e) => {
 function clearDrop(): void {
   root.querySelectorAll(".drop").forEach((el) => el.classList.remove("drop"));
 }
-root.addEventListener("dragover", (e) => {
-  const group = (e.target as HTMLElement).closest<HTMLElement>("tbody.group");
+function allowDrop(e: DragEvent): void {
+  const group = elementOf(e)?.closest<HTMLElement>("tbody.group");
   if (!group || !dragId) return;
   e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
   if (!group.classList.contains("drop")) {
     clearDrop();
     group.classList.add("drop");
   }
-});
+}
+root.addEventListener("dragenter", allowDrop);
+root.addEventListener("dragover", allowDrop);
 root.addEventListener("drop", (e) => {
-  const group = (e.target as HTMLElement).closest<HTMLElement>("tbody.group");
+  const group = elementOf(e)?.closest<HTMLElement>("tbody.group");
   const agent = state?.agents.find((a) => a.sessionId === dragId);
   if (group && agent) {
     e.preventDefault();

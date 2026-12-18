@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { groupAgents, renderPanel, visibleOrder } from "../dev-env/src/webview/render";
+import { groupAgents, renderMenu, renderPanel, visibleOrder } from "../dev-env/src/webview/render";
 import { withBand, withoutBand } from "../session_ux/src/promptBox";
 import { agentsOfWindow, matchesTab, pickCurrent, stepId, tabTitle } from "../shared/current";
 import { remoteToWeb } from "../shared/git";
 import { pickProject, shortName } from "../shared/naming";
+import { applyOverrides } from "../shared/overrides";
 import { parsePs, ProcessTree, summarize } from "../shared/processes";
 import { TranscriptState } from "../shared/transcript";
 import { AgentInfo } from "../shared/types";
@@ -164,6 +165,19 @@ describe("panel", () => {
     expect(html).not.toContain('data-id="1"');
     expect(renderPanel(state, false, new Set())).toContain("&lt;b&gt;one&lt;/b&gt;");
     expect(renderPanel(undefined, true, new Set())).toContain("Session UX is not running");
+  });
+  it("has a tag button per row that opens the project menu, and offers a new project", () => {
+    const state = { updatedAt: 0, projectsDir: "", projects: ["alpha", "beta"], agents };
+    expect(renderPanel(state, false, new Set()).match(/data-act="project"/g)).toHaveLength(3);
+    expect(renderMenu(agents[0], ["alpha", "beta"], "gam")).toContain('data-new="1"');
+    expect(renderMenu(agents[0], ["alpha", "beta"], "ALPHA")).not.toContain("data-new");
+  });
+  it("lays the user's choices over a state", () => {
+    const state = { updatedAt: 0, projectsDir: "", projects: ["alpha", "beta"], agents: [agents[0], { ...agents[1], project: "old", autoProject: "beta", projectIsUser: true }] };
+    const next = applyOverrides(state, { sessions: { "1": { project: "gamma", name: "Mine", priority: true } }, extraProjects: ["delta"] });
+    expect(next.agents[0]).toMatchObject({ project: "gamma", projectIsUser: true, name: "Mine", nameIsUser: true, priority: true });
+    expect(next.agents[1]).toMatchObject({ project: "beta", projectIsUser: false }); // a choice that was removed falls back to automatic
+    expect(next.projects).toEqual(["alpha", "beta", "delta", "gamma"]);
   });
   it("marks the session in front and lists rows in the order shown", () => {
     const state = { updatedAt: 0, projectsDir: "", projects: [], agents };
