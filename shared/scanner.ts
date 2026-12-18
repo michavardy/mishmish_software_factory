@@ -4,6 +4,7 @@ import * as path from "path";
 import { GitReader } from "./git";
 import { pickProject, shortName } from "./naming";
 import { writeOutputPage } from "./outputs";
+import { isArchived } from "./overrides";
 import { ProcessTree, takeSnapshot } from "./processes";
 import { CLAUDE_DIR, PER_SESSION_DIR, readJson, readOverrides, writeJson } from "./store";
 import { TranscriptState } from "./transcript";
@@ -240,6 +241,7 @@ export class Scanner {
 
       const session = live.get(id);
       const override = overrides.sessions[id] ?? {};
+      if (isArchived(override, ts.lastEventAt)) continue; // the user removed it from the list
       const cwd = session?.cwd || ts.cwd;
 
       // Name

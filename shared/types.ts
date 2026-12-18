@@ -69,6 +69,8 @@ export interface SessionOverride {
   name?: string;
   project?: string;
   priority?: boolean;
+  /** When the user archived the session. It stays hidden until it is used again. */
+  archivedAt?: number;
 }
 
 export interface Overrides {

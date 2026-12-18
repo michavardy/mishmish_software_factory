@@ -18,8 +18,8 @@ The pull request link also needs the [GitHub command line tool](https://cli.gith
 2. Install Session UX first, because Dev Env depends on it. Replace the file names with the ones you downloaded:
 
    ```
-   code --install-extension session-ux-0.1.3.vsix
-   code --install-extension dev-env-0.4.0.vsix
+   code --install-extension session-ux-0.1.4.vsix
+   code --install-extension dev-env-0.5.0.vsix
    ```
 
    You can also use "Extensions: Install from VSIX…" from the VS Code command palette.
@@ -105,7 +105,7 @@ Each row is one Claude Code session.
 | Status | Spinner: working. Flashing yellow: the agent needs something from you. Red: broken (an API error, or it stopped in the middle of a task). Green: finished within the last minute. Grey ring: idle. Hover for details. |
 | Star | Click to mark high priority. The star turns yellow and the row moves to the top. |
 | Name | The name from Session UX. Double-click to change it. Clear it to go back to the automatic name. |
-| Branch | A tag icon, then the git branch, and the worktree when the session works in one. Click the tag to pick another project from a list, or type a new name and press + to add a project that has no folder. The tag is blue when you chose the project yourself. |
+| Branch | A tag icon, a bin icon, then the git branch, and the worktree when the session works in one. Click the tag to pick another project from a list, or type a new name and press + to add a project that has no folder. The tag is blue when you chose the project yourself. Click the bin to archive the session (see below). |
 | Web app | Address and port of a web app the session serves. |
 | GitHub | The GitHub mark opens the repository. A pull request of the branch shows next to it as a link. |
 | Process | Process id and a short description. Hover for the full command. |
@@ -123,13 +123,22 @@ Click a row to bring that session to the front with the cursor in its prompt. A 
 | --- | --- |
 | Ctrl+B then Down (Cmd+B then Down on a Mac) | Go to the next session in the table. |
 | Ctrl+B then Up (Cmd+B then Up on a Mac) | Go to the previous session in the table. |
+| Ctrl+B then Delete (Cmd+B then Delete on a Mac) | Archive the marked session, like its bin icon. |
 
 The session's tab comes to the front and the cursor lands in its prompt, so you can keep typing.
 The keys follow the order of the table, skip folded projects, and wrap around at the ends.
 They step through the sessions that were started in the folders of this window, and open a closed one in a tab.
 They work everywhere except in a text editor and in a terminal, where Ctrl+B keeps its usual job.
 If the selection or the keys misbehave, `~/.claude/session-ux/dev-env.log` records each tab change and each jump.
-To use other keys, search for "Dev Env: Go to" in "Preferences: Open Keyboard Shortcuts".
+To use other keys, search for "Dev Env:" in "Preferences: Open Keyboard Shortcuts".
+
+### Archiving a session
+
+The bin icon, or Ctrl+B then Delete on the marked row, closes the session's Claude Code tab in this window and takes the row off the list.
+Nothing is deleted: the conversation stays in Claude Code's own session history.
+A message with an Undo button shows for a few seconds. After that, the session comes back to the list when you open it from Claude Code's history and send it a prompt.
+Dev Env asks first when the session is still working, because closing the tab stops the work.
+Dev Env cannot set Claude Code's own "Archive" mark, so the session still shows in Claude Code's Sessions list until you archive it there too.
 
 ### Server manager
 

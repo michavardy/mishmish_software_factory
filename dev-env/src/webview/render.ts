@@ -22,6 +22,9 @@ const GITHUB_ICON = `<svg class="gh" viewBox="0 0 16 16" width="14" height="14" 
 /** A luggage-tag outline: the button that opens the project menu. */
 const TAG_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" d="M1.7 8.6V2.9c0-.7.5-1.2 1.2-1.2h5.7c.3 0 .6.1.8.3l5 5c.5.5.5 1.2 0 1.7l-5.7 5.7c-.5.5-1.2.5-1.7 0l-5-5c-.2-.2-.3-.5-.3-.8z"/><circle cx="5" cy="5" r="1.1" fill="currentColor"/></svg>`;
 
+/** A waste bin: the button that archives the session. */
+const TRASH_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" d="M2.5 4.2h11M6.2 4.2V2.6h3.6v1.6M3.9 4.2l.6 9c0 .5.4.9.9.9h5.2c.5 0 .9-.4.9-.9l.6-9M6.7 6.8v4.6M9.3 6.8v4.6"/></svg>`;
+
 function link(label: string, attrs: string, title = ""): string {
   return `<a href="#" ${attrs}${title ? ` title="${esc(title)}"` : ""}>${esc(label)}</a>`;
 }
@@ -32,6 +35,7 @@ function row(a: AgentInfo, isCurrent: boolean): string {
   const name = `<span class="name${a.nameIsUser ? " user" : ""}" data-act="name" title="${esc(a.nameIsUser ? `Your name. Automatic name: ${a.autoName}` : "Double-click to rename")}">${esc(a.name)}</span>`;
 
   let branch = `<button class="tag-btn${a.projectIsUser ? " user" : ""}" data-act="project" title="${esc(`Project: ${a.project}${a.projectIsUser ? " (set by you)" : ""}. Click to change.`)}" aria-label="Change project">${TAG_ICON}</button>`;
+  branch += `<button class="tag-btn trash-btn" data-act="archive" title="Archive: close this session's tab and take it off this list. Ctrl+B then Delete does the same for the marked row." aria-label="Archive session">${TRASH_ICON}</button>`;
   if (a.git?.branch) {
     branch += ` <span class="branch" title="${esc(a.git.branch)}">${esc(a.git.branch)}</span>`;
     if (a.git.worktree) branch += ` <span class="tag" title="Linked worktree">worktree ${esc(a.git.worktree)}</span>`;

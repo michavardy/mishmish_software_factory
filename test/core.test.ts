@@ -6,7 +6,7 @@ import { withBand, withoutBand } from "../session_ux/src/promptBox";
 import { agentsOfWindow, matchesTab, pickCurrent, stepId, tabTitle } from "../shared/current";
 import { remoteToWeb } from "../shared/git";
 import { pickProject, shortName } from "../shared/naming";
-import { applyOverrides } from "../shared/overrides";
+import { applyOverrides, isArchived } from "../shared/overrides";
 import { parsePs, ProcessTree, summarize } from "../shared/processes";
 import { TranscriptState } from "../shared/transcript";
 import { AgentInfo } from "../shared/types";
@@ -180,6 +180,16 @@ describe("panel", () => {
     expect(next.agents[0]).toMatchObject({ project: "gamma", projectIsUser: true, name: "Mine", nameIsUser: true, priority: true });
     expect(next.agents[1]).toMatchObject({ project: "beta", projectIsUser: false }); // a choice that was removed falls back to automatic
     expect(next.projects).toEqual(["alpha", "beta", "delta", "gamma"]);
+  });
+  it("has an archive button per row, and hides an archived session until it is used again", () => {
+    const state = { updatedAt: 0, projectsDir: "", projects: [], agents: agents.map((a) => ({ ...a, lastEventAt: 1_000_000 })) };
+    expect(renderPanel(state, false, new Set()).match(/data-act="archive"/g)).toHaveLength(3);
+    const hidden = applyOverrides(state, { sessions: { "2": { archivedAt: 1_000_500 } }, extraProjects: [] });
+    expect(hidden.agents.map((a) => a.sessionId).sort()).toEqual(["1", "3"]);
+    expect(isArchived({ archivedAt: 1_000_500 }, 1_000_000)).toBe(true);
+    expect(isArchived({ archivedAt: 1_000_500 }, 1_005_000)).toBe(true); // what closing the tab wrote does not bring it back
+    expect(isArchived({ archivedAt: 1_000_500 }, 1_060_000)).toBe(false); // a new prompt does
+    expect(isArchived({ name: "x" }, 0)).toBe(false);
   });
   it("marks the session in front and lists rows in the order shown", () => {
     const state = { updatedAt: 0, projectsDir: "", projects: [], agents };

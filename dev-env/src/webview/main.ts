@@ -182,6 +182,9 @@ root.addEventListener("click", (e) => {
   if (act.dataset.act === "project") {
     e.stopPropagation();
     openMenu(act, agent);
+  } else if (act.dataset.act === "archive") {
+    e.stopPropagation();
+    vscode.postMessage({ type: "archive", sessionId: agent.sessionId });
   } else if (act.dataset.act === "star") {
     agent.priority = !agent.priority;
     vscode.postMessage({ type: "priority", sessionId: agent.sessionId, priority: agent.priority });

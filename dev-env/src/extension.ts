@@ -2,7 +2,7 @@
 // marks the session in front, and jumps between sessions from the keyboard.
 import * as fs from "fs";
 import * as vscode from "vscode";
-import { agentsOfWindow, pickCurrent, stepId } from "../../shared/current";
+import { agentsOfWindow, matchesTab, pickCurrent, stepId } from "../../shared/current";
 import * as path from "path";
 import { applyOverrides } from "../../shared/overrides";
 import { addProject, DATA_DIR, readOverrides, readState, setOverride, STATE_FILE } from "../../shared/store";
@@ -18,6 +18,7 @@ type FromPanel =
   | { type: "rename"; sessionId: string; name: string }
   | { type: "project"; sessionId: string; project: string; isNew?: boolean }
   | { type: "priority"; sessionId: string; priority: boolean }
+  | { type: "archive"; sessionId: string }
   | { type: "openUrl"; url: string }
   | { type: "openFile"; path: string; external?: boolean };
 
@@ -146,6 +147,62 @@ class AgentsView implements vscode.WebviewViewProvider {
     }
   }
 
+  /** The state as the panel shows it: with the user's choices, without archived sessions. */
+  private shownState(): State | undefined {
+    const read = readState();
+    return read && applyOverrides(read, readOverrides());
+  }
+
+  /**
+   * Archives a session: closes its Claude tab in this window and takes it off the list.
+   * Without an id it archives the marked row. The session comes back when it is used again.
+   */
+  async archive(sessionId?: string): Promise<void> {
+    const state = this.shownState();
+    const id = sessionId ?? this.currentId(state);
+    const agent = state?.agents.find((a) => a.sessionId === id);
+    if (!state || !agent) {
+      if (!sessionId) void vscode.window.showInformationMessage("Dev Env: no session is marked.");
+      return;
+    }
+    const here = agentsOfWindow(state.agents, folders());
+    const isElsewhere = agent.live && !here.includes(agent);
+    if (agent.status === "working" && !isElsewhere) {
+      const ok = await vscode.window.showWarningMessage(`"${agent.name}" is still working. Archiving closes its tab and stops the work.`, { modal: true }, "Archive");
+      if (ok !== "Archive") return;
+    }
+
+    // Tabs carry only a title. When another session has the same title, close one tab and not all of them.
+    const tabs = isElsewhere
+      ? []
+      : vscode.window.tabGroups.all
+          .flatMap((g) => g.tabs)
+          .filter((t) => t.input instanceof vscode.TabInputWebview && t.input.viewType.includes("claudeVSCodePanel") && matchesTab(agent, t.label));
+    const isShared = tabs.length > 0 && here.some((a) => a !== agent && matchesTab(a, tabs[0].label));
+    const toClose = isShared ? [tabs.find((t) => t.isActive) ?? tabs[0]] : tabs;
+
+    // The row below takes the mark, so the keys can go on from there.
+    const order = visibleOrder(here, this.collapsed);
+    const next = order.length > 1 ? stepId(order, agent.sessionId, 1) : undefined;
+    setOverride(agent.sessionId, { archivedAt: Date.now() });
+    if (this.markedId === agent.sessionId) this.markedId = next;
+    this.push();
+    try {
+      if (toClose.length) await vscode.window.tabGroups.close(toClose);
+    } catch (e: any) {
+      log(`archive ${agent.sessionId}: closing the tab failed: ${e?.message ?? e}`);
+    }
+    log(`archived ${agent.sessionId} "${agent.name}", closed ${toClose.length} tab(s)`);
+
+    const note = isElsewhere ? " It still runs in another VS Code window." : "";
+    const choice = await vscode.window.showInformationMessage(`Archived "${agent.name}".${note}`, "Undo");
+    if (choice !== "Undo") return;
+    setOverride(agent.sessionId, { archivedAt: undefined });
+    this.push();
+    log(`unarchived ${agent.sessionId}`);
+    if (!isElsewhere) await this.open(agent.sessionId);
+  }
+
   private onMessage(m: FromPanel): void {
     switch (m.type) {
       case "ready":
@@ -166,6 +223,9 @@ class AgentsView implements vscode.WebviewViewProvider {
         if (m.isNew) addProject(m.project);
         setOverride(m.sessionId, { project: m.project || undefined });
         break;
+      case "archive":
+        void this.archive(m.sessionId);
+        return;
       case "priority":
         setOverride(m.sessionId, { priority: m.priority || undefined });
         break;
@@ -188,6 +248,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("devEnv.open", () => vscode.commands.executeCommand("devEnv.agents.focus")),
     vscode.commands.registerCommand("devEnv.nextAgent", () => provider.jump(1)),
     vscode.commands.registerCommand("devEnv.previousAgent", () => provider.jump(-1)),
+    vscode.commands.registerCommand("devEnv.archiveAgent", () => provider.archive()),
     vscode.window.tabGroups.onDidChangeTabs(() => provider.tabChanged()),
     vscode.window.tabGroups.onDidChangeTabGroups(() => provider.tabChanged()),
   );
