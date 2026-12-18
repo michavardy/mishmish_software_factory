@@ -1,0 +1,6 @@
+{
+  "name": "session-ux-band",
+  "version": "0.1.0",
+  "description": "A row above the Claude prompt with the session's name, project, branch, links and running processes. Data comes from the Session UX VS Code extension.",
+  "types": "./types/index.d.ts"
+}

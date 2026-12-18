@@ -1,0 +1,23 @@
+{
+  "name": "mishmish-software-factory",
+  "private": true,
+  "description": "Two VS Code extensions for working with many Claude Code sessions: session_ux and dev-env.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs --package",
+    "reinstall": "node scripts/build.mjs --package --install",
+    "release": "node scripts/release.mjs",
+    "preview": "node scripts/preview.mjs",
+    "scan-once": "node scripts/scan-once.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  }
+}

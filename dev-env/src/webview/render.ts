@@ -1,0 +1,96 @@
+// State -> HTML of the Agents table. Pure, so tests and the preview page use it without VS Code.
+import type { AgentInfo, AgentStatus, State } from "../../../shared/types";
+
+export function esc(s: unknown): string {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+const STATUS_LABEL: Record<AgentStatus, string> = {
+  working: "Working",
+  broken: "Broken",
+  "needs-user": "Needs you",
+  done: "Done",
+  idle: "Idle",
+};
+const STATUS_ORDER: Record<AgentStatus, number> = { "needs-user": 0, broken: 1, working: 2, done: 3, idle: 4 };
+
+const COLUMNS = ["", "", "Name", "Project", "Branch", "Web app", "GitHub", "Process", "Logs", "Output"];
+
+function link(label: string, attrs: string, title = ""): string {
+  return `<a href="#" ${attrs}${title ? ` title="${esc(title)}"` : ""}>${esc(label)}</a>`;
+}
+
+function row(a: AgentInfo): string {
+  const status = `<span class="status ${a.status}" title="${esc(STATUS_LABEL[a.status] + (a.statusDetail ? ": " + a.statusDetail : ""))}"></span>`;
+  const star = `<button class="star${a.priority ? " on" : ""}" data-act="star" title="${a.priority ? "High priority. Click to remove." : "Click to mark as high priority"}">${a.priority ? "★" : "☆"}</button>`;
+  const name = `<span class="name${a.nameIsUser ? " user" : ""}" data-act="name" title="${esc(a.nameIsUser ? `Your name. Automatic name: ${a.autoName}` : "Double-click to rename")}">${esc(a.name)}</span>`;
+  const project = `<button class="project${a.projectIsUser ? " user" : ""}" data-act="project" title="Click to change the project">${esc(a.project)} <span class="caret">▾</span></button>`;
+
+  let branch = "";
+  if (a.git?.branch) {
+    branch = `<span class="branch" title="${esc(a.git.branch)}">${esc(a.git.branch)}</span>`;
+    if (a.git.worktree) branch += ` <span class="tag" title="Linked worktree">worktree ${esc(a.git.worktree)}</span>`;
+  }
+  const web = a.urls.map((u) => link(u.replace("http://", ""), `data-url="${esc(u)}"`, u)).join(" ");
+  const gh: string[] = [];
+  if (a.git?.repoUrl) gh.push(link(a.git.isGithub ? "repo" : "remote", `data-url="${esc(a.git.repoUrl)}"`, a.git.repoUrl));
+  if (a.git?.prUrl) gh.push(link(`PR #${a.git.prNumber ?? ""}`, `data-url="${esc(a.git.prUrl)}"`, a.git.prUrl));
+  const procs = a.processes.map((p) => `<div class="proc" title="${esc(p.command)}"><span class="pid">${p.pid}</span> ${esc(p.summary)}</div>`).join("");
+  const logs = a.processes
+    .filter((p) => p.logPath)
+    .map((p) => `<div>${link(a.processes.length > 1 ? `log ${p.pid}` : "log", `data-file="${esc(p.logPath)}"`, p.logPath)}</div>`)
+    .join("");
+  const output = a.outputSummaryPath ? link(`${a.outputs.length} file${a.outputs.length === 1 ? "" : "s"}`, `data-file="${esc(a.outputSummaryPath)}" data-external="1"`, "Open a page with the images and HTML this session produced") : "";
+
+  const cells = [status, star, name, project, branch, web, gh.join(" "), procs, logs, output];
+  return `<tr class="agent${a.live ? "" : " closed"}" draggable="true" data-id="${esc(a.sessionId)}">${cells.map((c, i) => `<td class="c${i}">${c}</td>`).join("")}</tr>`;
+}
+
+export function groupAgents(agents: AgentInfo[]): [string, AgentInfo[]][] {
+  const groups = new Map<string, AgentInfo[]>();
+  for (const a of agents) {
+    if (!groups.has(a.project)) groups.set(a.project, []);
+    groups.get(a.project)!.push(a);
+  }
+  for (const list of groups.values()) {
+    list.sort((a, b) => Number(b.priority) - Number(a.priority) || STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.lastEventAt - a.lastEventAt);
+  }
+  // A project with a high-priority agent comes first, then the project that was active last.
+  const rank = (l: AgentInfo[]) => [l.some((a) => a.priority) ? 1 : 0, Math.max(...l.map((a) => a.lastEventAt))];
+  return [...groups.entries()].sort((x, y) => {
+    const [px, tx] = rank(x[1]);
+    const [py, ty] = rank(y[1]);
+    return py - px || ty - tx;
+  });
+}
+
+export function renderPanel(state: State | undefined, isStale: boolean, collapsed: ReadonlySet<string>): string {
+  let html = "";
+  if (isStale) {
+    html += `<div class="hint">Session UX is not running, so this list is not being updated. Install or enable the <b>Session UX</b> extension, then reload the window.</div>`;
+  }
+  const agents = state?.agents ?? [];
+  if (!agents.length) return html + (isStale ? "" : `<div class="empty">No Claude Code sessions yet. Start one and it shows up here.</div>`);
+
+  html += `<table class="agents"><thead><tr>${COLUMNS.map((c) => `<th>${c}</th>`).join("")}</tr></thead>`;
+  for (const [project, list] of groupAgents(agents)) {
+    const isClosed = collapsed.has(project);
+    html += `<tbody class="group${isClosed ? " collapsed" : ""}" data-project="${esc(project)}">`;
+    html += `<tr class="group-row" data-act="fold"><td colspan="${COLUMNS.length}"><span class="twisty">${isClosed ? "▸" : "▾"}</span> ${esc(project)} <span class="count">${list.length}</span></td></tr>`;
+    if (!isClosed) html += list.map(row).join("");
+    html += `</tbody>`;
+  }
+  return html + `</table>`;
+}
+
+/** The project menu: a box to find or add a project, then the list. */
+export function renderMenu(a: AgentInfo, projects: string[], filter: string): string {
+  const f = filter.trim().toLowerCase();
+  const shown = projects.filter((p) => !f || p.toLowerCase().includes(f));
+  const exact = projects.some((p) => p.toLowerCase() === f);
+  let items = "";
+  if (a.projectIsUser && !f) items += `<li data-project="" class="auto">Automatic: ${esc(a.autoProject)}</li>`;
+  if (f && !exact) items += `<li data-project="${esc(filter.trim())}" data-new="1" class="new">+ New project “${esc(filter.trim())}”</li>`;
+  items += shown.map((p) => `<li data-project="${esc(p)}"${p === a.project ? ' class="current"' : ""}>${esc(p)}</li>`).join("");
+  return items;
+}

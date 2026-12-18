@@ -1,0 +1,151 @@
+# mishmish software factory
+
+Two VS Code extensions for people who run several [Claude Code](https://claude.com/claude-code) sessions at once.
+
+- **Session UX** works out what each Claude Code session is about: a short name, its project, git branch, GitHub links and running processes. It shows this for the current session above the Claude prompt and in the status bar.
+- **Dev Env** adds a side panel that lists every session as an agent in one table, grouped by project.
+
+![The Agents table of Dev Env](docs/preview.png)
+
+## Install
+
+You need VS Code 1.90 or newer, the Claude Code extension, and `git`.
+The pull request link also needs the [GitHub command line tool](https://cli.github.com) (`gh`), signed in with `gh auth login`. Everything else works without it.
+
+### From a release
+
+1. Open the [latest release](https://github.com/michavardy/mishmish_software_factory/releases/latest) and download the two `.vsix` files.
+2. Install Session UX first, because Dev Env depends on it. Replace the file names with the ones you downloaded:
+
+   ```
+   code --install-extension session-ux-0.1.0.vsix
+   code --install-extension dev-env-0.1.0.vsix
+   ```
+
+   You can also use "Extensions: Install from VSIX…" from the VS Code command palette.
+3. Run "Developer: Reload Window" from the command palette.
+
+With `gh` you can do steps 1 and 2 in a terminal:
+
+```
+gh release download --repo michavardy/mishmish_software_factory --pattern "*.vsix"
+code --install-extension session-ux-*.vsix
+code --install-extension dev-env-*.vsix
+```
+
+### From source
+
+You need Node 22 or newer.
+
+```
+git clone https://github.com/michavardy/mishmish_software_factory
+cd mishmish_software_factory
+npm install
+npm run reinstall
+```
+
+`npm run reinstall` builds both extensions and installs them into VS Code. Reload the window afterwards.
+If you use [pixi](https://pixi.sh), `pixi run reinstall` does the same and brings its own Node and `gh`.
+
+### Uninstall
+
+Run "Session UX: Remove the box above the Claude prompt" first, then uninstall both extensions from the Extensions view.
+The shared data is in `~/.claude/session-ux`; delete that folder to remove it.
+
+## Session UX
+
+For every Claude Code session on your machine, Session UX finds:
+
+| What | How it is found |
+| --- | --- |
+| Name | Claude's own title for the session, cut to five words. A name you give always wins. |
+| Project | The folder in your projects folder that the session reads and edits most. It can differ from the folder the session was started in. |
+| Branch and worktree | `git` in the project folder. |
+| GitHub link | The remote of the repository. |
+| Pull request | `gh pr view` for the branch, when `gh` is installed and signed in. |
+| Processes | Programs the session started that are still running, with their process id and a short description. |
+| Web app address | Ports that those processes listen on. |
+
+Where you see it:
+
+- **Above the Claude prompt.** A row with the name, project, branch, links and processes of that session. It appears in sessions started after the install.
+- **In the status bar.** The session of the Claude tab in front. Click it to rename the session, change its project, mark it high priority, or open its links, logs and outputs.
+
+### How the row above the prompt works
+
+VS Code does not let one extension draw inside another, so the row is a small Claude Code mod that Session UX installs.
+On first start Session UX copies the mod to `~/.claude/session-ux/band` and adds that folder to `CLAUDE_CODE_PLUGIN_DIRS` in the `env` block of `~/.claude/settings.json`.
+It saves a copy of your settings as `settings.json.session-ux.bak` before the first change.
+To turn the row off, set `sessionUx.promptBox` to false or run "Session UX: Remove the box above the Claude prompt".
+
+### Settings
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `sessionUx.projectsDir` | `projects` in your home folder | Folder that holds your projects. |
+| `sessionUx.recentHours` | 12 | A closed session still shows while its last activity is younger than this. |
+| `sessionUx.promptBox` | true | Show the row above the Claude prompt. |
+| `sessionUx.ghPath` | empty | Path to `gh`. Leave empty to search for it. |
+
+### Commands
+
+- Session UX: Show session details
+- Session UX: Rename session
+- Session UX: Change project of session
+- Session UX: Install the box above the Claude prompt
+- Session UX: Remove the box above the Claude prompt
+
+## Dev Env
+
+Click the factory icon in the activity bar. The drawer is titled Dev Env and has one foldable section, Agents.
+Each row is one Claude Code session.
+
+| Column | What it shows |
+| --- | --- |
+| Status | Spinner: working. Flashing yellow: the agent needs something from you. Red: broken (an API error, or it stopped in the middle of a task). Green: finished within the last minute. Grey ring: idle. Hover for details. |
+| Star | Click to mark high priority. The star turns yellow and the row moves to the top. |
+| Name | The name from Session UX. Double-click to change it. Clear it to go back to the automatic name. |
+| Project | The project from Session UX. Click to pick another, or type a new name and press + to add a project that has no folder. |
+| Branch | Git branch, and the worktree when the session works in one. |
+| Web app | Address and port of a web app the session serves. |
+| GitHub | Links to the repository and to the pull request of the branch. |
+| Process | Process id and a short description. Hover for the full command. |
+| Logs | Opens the output of a process that the session started in the background. |
+| Output | Opens a page with the images and HTML files the session wrote. |
+
+Rows are grouped by project. Click a project to fold it. Drag a row onto another project to move the agent there.
+
+## How the two fit together
+
+Session UX scans `~/.claude/sessions` and the transcripts in `~/.claude/projects` every two seconds and writes the result to `~/.claude/session-ux/state.json`.
+Dev Env reads that file. What you change in either place (name, project, priority) is saved in `~/.claude/session-ux/overrides.json`.
+Nothing leaves your machine except the `gh pr view` call to GitHub.
+
+## Limits
+
+- The process list is read with PowerShell on Windows and with `ps` and `lsof` on macOS and Linux. It was tested on Windows only.
+- A permission prompt is detected for file edits. A command that waits for permission looks the same as a command that runs, so it shows as working.
+- A log link needs a process that Claude started in the background, because only those write their output to a file.
+- The row above the prompt needs a Claude Code version that supports mods.
+
+## Develop
+
+```
+npm run typecheck      # check types
+npm test               # unit tests
+npm run preview        # write docs/preview.html, the Agents table with sample data
+npm run scan-once      # print what the scanner finds on this machine
+npm run reinstall      # build, package and install both extensions
+npm run release        # publish the .vsix files as a GitHub release
+```
+
+Layout:
+
+- `shared/` reads sessions, transcripts, git and processes. Both extensions use it.
+- `session_ux/` is the scanner, the status bar and, in `band/`, the row above the prompt.
+- `dev-env/` is the side panel. `src/webview/` is the HTML and TypeScript of the table.
+- `.claude/skills/ship-extensions/` tells Claude Code how to ship a change: bump the version, check, reinstall, update this README, push and release.
+
+## License
+
+MIT

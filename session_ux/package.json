@@ -1,0 +1,47 @@
+{
+  "name": "session-ux",
+  "displayName": "Session UX",
+  "description": "Names each Claude Code session, finds its project, branch, GitHub links and running processes, and shows them above the Claude prompt and in the status bar.",
+  "version": "0.1.0",
+  "publisher": "mishmish",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/michavardy/mishmish_software_factory" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Other"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "sessionUx.actions", "title": "Session UX: Show session details" },
+      { "command": "sessionUx.rename", "title": "Session UX: Rename session" },
+      { "command": "sessionUx.setProject", "title": "Session UX: Change project of session" },
+      { "command": "sessionUx.installPromptBox", "title": "Session UX: Install the box above the Claude prompt" },
+      { "command": "sessionUx.removePromptBox", "title": "Session UX: Remove the box above the Claude prompt" }
+    ],
+    "configuration": {
+      "title": "Session UX",
+      "properties": {
+        "sessionUx.projectsDir": {
+          "type": "string",
+          "default": "",
+          "description": "Folder that holds your projects. Leave empty to use the folder named \"projects\" in your home folder."
+        },
+        "sessionUx.recentHours": {
+          "type": "number",
+          "default": 12,
+          "description": "A closed session still shows while its last activity is younger than this many hours."
+        },
+        "sessionUx.promptBox": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a row with the session's details above the Claude prompt. This adds one folder to CLAUDE_CODE_PLUGIN_DIRS in ~/.claude/settings.json."
+        },
+        "sessionUx.ghPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the GitHub command line tool (gh), used to find pull requests. Leave empty to search for it."
+        }
+      }
+    }
+  }
+}

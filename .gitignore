@@ -1,0 +1,7 @@
+node_modules/
+.pixi/
+dist/
+*.vsix
+*.map
+session_ux/LICENSE
+dev-env/LICENSE

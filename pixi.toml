@@ -1,0 +1,22 @@
+[workspace]
+channels = ["conda-forge"]
+name = "mishmish_software_factory"
+platforms = ["win-64", "linux-64", "osx-arm64", "osx-64"]
+version = "0.1.0"
+
+[dependencies]
+# Node, npm and the GitHub command line tool come from conda-forge, so nothing else has to be installed first.
+nodejs = ">=22,<25"
+gh = "*"
+
+[tasks]
+setup     = "npm install"
+typecheck = { cmd = "npm run typecheck", depends-on = ["setup"] }
+test      = { cmd = "npm run test", depends-on = ["setup"] }
+check     = { depends-on = ["typecheck", "test"] }
+build     = { cmd = "npm run build", depends-on = ["setup"] }
+package   = { cmd = "npm run package", depends-on = ["setup"] }
+# Build both extensions and install them into VS Code. Reload the window afterwards.
+reinstall = { cmd = "npm run reinstall", depends-on = ["check"] }
+# Publish the two .vsix files as a GitHub release. Commit and push first.
+release   = { cmd = "npm run release", depends-on = ["package"] }
