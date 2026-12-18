@@ -9,7 +9,8 @@
 #
 # Each server runs in its own VS Code terminal. Fields:
 #   name       shown in the list. Must be unique.
-#   command    typed into the terminal, in your default shell.
+#   command    typed into the terminal, in your default shell. Write it in that
+#              shell's syntax: in Git Bash use /c/path or "$HOME/..." and not C:\path.
 #   cwd        folder the command runs in. Optional.
 #   port       port the server listens on. Optional, but without it Dev Env
 #              cannot tell "starting" from "running" or find a server that
