@@ -73,6 +73,8 @@ export class TranscriptState {
   readonly projectHits = new Map<string, number>();
   readonly outputs: string[] = [];
   readonly background: BackgroundTask[] = [];
+  /** Background jobs that were started and have not reported an end: task id -> when it started. */
+  readonly jobs = new Map<string, number>();
   private bgCommands = new Map<string, { command: string; at: number }>();
   private readonly root: string;
 
@@ -146,6 +148,12 @@ export class TranscriptState {
       }
     }
     text = text.trim();
+    if (text.startsWith("<task-notification>")) {
+      // Claude Code tells the session that a background job ended. Events of a job that goes on carry no final status.
+      const id = /<task-id>([^<]+)<\/task-id>/.exec(text)?.[1];
+      const status = /<status>([^<]+)<\/status>/.exec(text)?.[1]?.toLowerCase() ?? "";
+      if (id && /complet|fail|kill|stop|cancel|error|timed|timeout/.test(status)) this.jobs.delete(id.trim());
+    }
     if (!text || e.isMeta) return;
     if (text.startsWith("[Request interrupted")) {
       this.interrupted = true;
@@ -166,8 +174,11 @@ export class TranscriptState {
     const started = this.bgCommands.get(toolUseId);
     let taskId: string | undefined = result?.backgroundTaskId;
     let outputPath: string | undefined = result?.backgroundOutputPath;
+    const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => c?.text ?? "").join("\n") : "";
+    // A command, a monitor or an agent that goes on after the tool call returned.
+    const jobId = taskId ?? (result?.status === "async_launched" ? result?.agentId : undefined) ?? /(?:in (?:the )?background with ID: |moved to the background \(ID: )([\w-]+)/.exec(text)?.[1];
+    if (typeof jobId === "string" && jobId) this.jobs.set(jobId, ts);
     if (!outputPath) {
-      const text = typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => c?.text ?? "").join("\n") : "";
       const m = /running in background with ID: (\S+?)\. Output is being written to: (.+?\.output)/.exec(text);
       if (m) {
         taskId = m[1];
@@ -195,6 +206,7 @@ export class TranscriptState {
       if (b?.type !== "tool_use") continue;
       const input = b.input ?? {};
       this.pending.set(b.id, { id: b.id, name: b.name, input, since: ts });
+      if (b.name === "TaskStop" && typeof input.task_id === "string") this.jobs.delete(input.task_id);
       if (b.name === "Write" || b.name === "Edit" || b.name === "NotebookEdit") {
         this.hit(input.file_path ?? input.notebook_path, 5);
         const p = input.file_path;
@@ -209,6 +221,13 @@ export class TranscriptState {
         if (input.run_in_background) this.bgCommands.set(b.id, { command: String(input.command ?? ""), at: ts });
       }
     }
+  }
+
+  /** How many background jobs still run. Jobs from before `since` (the start of the Claude process) died with the old process. */
+  runningJobs(since = 0): number {
+    let n = 0;
+    for (const at of this.jobs.values()) if (at >= since) n++;
+    return n;
   }
 
   /** Where the latest turn stands, judged from the transcript alone. */

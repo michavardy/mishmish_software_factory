@@ -17,6 +17,7 @@ const agents = [
     git: { branch: "feature/checkout", repoUrl: gh, isGithub: true, prUrl: gh + "/pull/42", prNumber: 42 },
     urls: ["http://localhost:5173"], processes: [{ pid: 18244, summary: "Vite dev server", command: "node vite", ports: [5173], startedAt: 0, logPath: "/tmp/a.output" }],
     outputs: ["a.png", "b.html"], outputSummaryPath: "/tmp/out.html" }),
+  agent({ sessionId: "5", name: "Tune model settings", project: "vision_lab", status: "background", statusDetail: "a background job is running", lastEventAt: 7, git: { branch: "tuning" } }),
   agent({ sessionId: "2", name: "Fix flaky payment test", project: "shop", status: "needs-user", statusDetail: "Permission: Edit pay.ts", lastEventAt: 8, git: { branch: "fix/flaky-test", worktree: "flaky", repoUrl: gh, isGithub: true } }),
   agent({ sessionId: "3", name: "Train image classifier", nameIsUser: true, project: "vision_lab", status: "broken", statusDetail: "rate limit", lastEventAt: 7, git: { branch: "main" },
     processes: [{ pid: 9120, summary: "python train.py", command: "python train.py --epochs 30", ports: [], startedAt: 0 }] }),

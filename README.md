@@ -18,8 +18,8 @@ The pull request link also needs the [GitHub command line tool](https://cli.gith
 2. Install Session UX first, because Dev Env depends on it. Replace the file names with the ones you downloaded:
 
    ```
-   code --install-extension session-ux-0.1.4.vsix
-   code --install-extension dev-env-0.5.0.vsix
+   code --install-extension session-ux-0.1.5.vsix
+   code --install-extension dev-env-0.6.0.vsix
    ```
 
    You can also use "Extensions: Install from VSIX…" from the VS Code command palette.
@@ -102,7 +102,7 @@ Each row is one Claude Code session.
 
 | Column | What it shows |
 | --- | --- |
-| Status | Spinner: working. Flashing yellow: the agent needs something from you. Red: broken (an API error, or it stopped in the middle of a task). Green: finished within the last minute. Grey ring: idle. Hover for details. |
+| Status | Spinner: working. Pulsing blue: the turn is over, but a background job it started (a long command, a monitor, a sub-agent) still runs; when the job ends Claude carries on, and the dot turns green when it finishes. Flashing yellow: the agent needs something from you. Red: broken (an API error, or it stopped in the middle of a task). Green: finished within the last minute. Grey ring: idle. Hover for details. |
 | Star | Click to mark high priority. The star turns yellow and the row moves to the top. |
 | Name | The name from Session UX. Double-click to change it. Clear it to go back to the automatic name. |
 | Branch | A tag icon, a bin icon, then the git branch, and the worktree when the session works in one. Click the tag to pick another project from a list, or type a new name and press + to add a project that has no folder. The tag is blue when you chose the project yourself. Click the bin to archive the session (see below). |
@@ -123,6 +123,7 @@ Click a row to bring that session to the front with the cursor in its prompt. A 
 | --- | --- |
 | Ctrl+B then Down (Cmd+B then Down on a Mac) | Go to the next session in the table. |
 | Ctrl+B then Up (Cmd+B then Up on a Mac) | Go to the previous session in the table. |
+| Ctrl+B then N (Cmd+B then N on a Mac) | Open a new Claude Code session with the cursor in its prompt. |
 | Ctrl+B then Delete (Cmd+B then Delete on a Mac) | Archive the marked session, like its bin icon. |
 
 The session's tab comes to the front and the cursor lands in its prompt, so you can keep typing.

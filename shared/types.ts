@@ -1,6 +1,6 @@
 // Data shared by both extensions. session_ux writes it, dev-env reads it.
 
-export type AgentStatus = "working" | "broken" | "needs-user" | "done" | "idle";
+export type AgentStatus = "working" | "background" | "broken" | "needs-user" | "done" | "idle";
 
 export interface GitInfo {
   branch?: string;

@@ -122,6 +122,20 @@ class AgentsView implements vscode.WebviewViewProvider {
     await this.open(target);
   }
 
+  /** Opens a new Claude Code session in a tab, with the cursor in its prompt. */
+  async newSession(): Promise<void> {
+    try {
+      this.ignoreTabUntil = Date.now() + 1500;
+      await vscode.commands.executeCommand("claude-vscode.sessionsView.newSession");
+      await new Promise((r) => setTimeout(r, 300));
+      await vscode.commands.executeCommand("claude-vscode.focus", "fromElsewhere");
+      log("new session");
+    } catch (e: any) {
+      log(`new session failed: ${e?.message ?? e}`);
+      void vscode.window.showWarningMessage(`Dev Env: could not open a new session. ${e?.message ?? e}`);
+    }
+  }
+
   /** Brings one session to the front and puts the cursor in its prompt. */
   async open(sessionId: string): Promise<void> {
     const state = readState();
@@ -249,6 +263,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("devEnv.nextAgent", () => provider.jump(1)),
     vscode.commands.registerCommand("devEnv.previousAgent", () => provider.jump(-1)),
     vscode.commands.registerCommand("devEnv.archiveAgent", () => provider.archive()),
+    vscode.commands.registerCommand("devEnv.newAgent", () => provider.newSession()),
     vscode.window.tabGroups.onDidChangeTabs(() => provider.tabChanged()),
     vscode.window.tabGroups.onDidChangeTabGroups(() => provider.tabChanged()),
   );

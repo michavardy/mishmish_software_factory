@@ -70,6 +70,24 @@ describe("transcript", () => {
   });
 });
 
+describe("background jobs", () => {
+  const line = (o: object) => JSON.stringify({ sessionId: "s", timestamp: "2026-01-01T00:00:10Z", ...o });
+  it("counts a job from its start until Claude Code reports its end", () => {
+    const t = new TranscriptState("C:/p");
+    t.feed(line({ type: "user", message: { content: "tune it" } }));
+    t.feed(line({ type: "assistant", message: { content: [{ type: "tool_use", id: "t1", name: "Bash", input: { command: "tune", run_in_background: true } }] } }));
+    t.feed(line({ type: "user", toolUseResult: { backgroundTaskId: "b1" }, message: { content: [{ type: "tool_result", tool_use_id: "t1", content: "Command running in background with ID: b1." }] } }));
+    t.feed(line({ type: "assistant", message: { stop_reason: "end_turn", content: [{ type: "text", text: "Running." }] } }));
+    expect(t.runningJobs()).toBe(1);
+    expect(t.turn(Date.now()).kind).toBe("done");
+    expect(t.runningJobs(Date.parse("2026-01-02T00:00:00Z"))).toBe(0); // the Claude process was restarted since
+    t.feed(line({ type: "user", message: { content: "<task-notification> <task-id>b1</task-id> <event>step 3</event> </task-notification>" } }));
+    expect(t.runningJobs()).toBe(1); // an event of a job that goes on
+    t.feed(line({ type: "user", message: { content: "<task-notification> <task-id>b1</task-id> <status>completed</status> </task-notification>" } }));
+    expect(t.runningJobs()).toBe(0);
+  });
+});
+
 describe("naming", () => {
   it("keeps at most five words", () => {
     expect(shortName("Session_ux and dev-env extensions for VS Code", "")).toBe("Session_ux and dev-env extensions for");

@@ -7,12 +7,13 @@ export function esc(s: unknown): string {
 
 const STATUS_LABEL: Record<AgentStatus, string> = {
   working: "Working",
+  background: "Waiting for a job",
   broken: "Broken",
   "needs-user": "Needs you",
   done: "Done",
   idle: "Idle",
 };
-const STATUS_ORDER: Record<AgentStatus, number> = { "needs-user": 0, broken: 1, working: 2, done: 3, idle: 4 };
+const STATUS_ORDER: Record<AgentStatus, number> = { "needs-user": 0, broken: 1, working: 2, background: 3, done: 4, idle: 5 };
 
 const COLUMNS = ["", "", "Name", "Branch", "Web app", "GitHub", "Process", "Logs", "Output"];
 

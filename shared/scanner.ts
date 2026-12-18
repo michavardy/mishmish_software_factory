@@ -36,6 +36,8 @@ interface LiveSession {
   nameSource?: string;
   status?: string;
   updatedAt?: number;
+  /** When the Claude process of the session started. */
+  startedAt?: number;
 }
 
 interface Tracked {
@@ -274,6 +276,9 @@ export class Scanner {
         else if (turn.kind === "error") [status, statusDetail] = ["broken", turn.detail];
         else if (turn.kind === "done" && now - turn.at < DONE_MS) status = "done";
         else if (!s && turn.kind === "working") status = "working";
+        // The turn is over, but a job it started still runs and will wake the session when it ends.
+        const jobs = ts.runningJobs(session.startedAt);
+        if (jobs && (status === "idle" || status === "done")) [status, statusDetail] = ["background", jobs === 1 ? "a background job is running" : `${jobs} background jobs are running`];
       } else if (turn.kind === "error") [status, statusDetail] = ["broken", turn.detail];
       else if (turn.kind === "done" && now - turn.at < DONE_MS) status = "done";
       else if ((turn.kind === "working" || turn.kind === "asks" || turn.kind === "maybe-permission") && now - ts.lastEventAt < BROKEN_MS) {

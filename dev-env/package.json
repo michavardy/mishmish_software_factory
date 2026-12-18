@@ -2,7 +2,7 @@
   "name": "dev-env",
   "displayName": "Dev Env",
   "description": "A side panel that lists every Claude Code session as an agent, and starts, stops and watches your local servers.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "mishmish",
   "license": "MIT",
   "repository": {
@@ -60,6 +60,10 @@
         "title": "Dev Env: Go to previous agent"
       },
       {
+        "command": "devEnv.newAgent",
+        "title": "Dev Env: New agent (new Claude Code session)"
+      },
+      {
         "command": "devEnv.archiveAgent",
         "title": "Dev Env: Archive the marked agent"
       },
@@ -95,6 +99,12 @@
         "command": "devEnv.previousAgent",
         "key": "ctrl+b up",
         "mac": "cmd+b up",
+        "when": "!editorTextFocus && !terminalFocus"
+      },
+      {
+        "command": "devEnv.newAgent",
+        "key": "ctrl+b n",
+        "mac": "cmd+b n",
         "when": "!editorTextFocus && !terminalFocus"
       },
       {
