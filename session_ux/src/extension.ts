@@ -5,6 +5,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import * as vscode from "vscode";
+import { pickCurrent } from "../../shared/current";
 import { Scanner } from "../../shared/scanner";
 import { addProject, DATA_DIR, LEADER_FILE, readJson, readState, setOverride, STATE_FILE, writeJson } from "../../shared/store";
 import { AgentInfo, State } from "../../shared/types";
@@ -37,15 +38,8 @@ function isLeader(now: number): boolean {
 /** The session this window is about: the Claude tab in front, else the most recent session of the open folders. */
 function currentAgent(): AgentInfo | undefined {
   if (!state) return undefined;
-  const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath.toLowerCase());
-  const here = state.agents.filter((a) => a.live && folders.some((f) => a.cwd.toLowerCase() === f || a.cwd.toLowerCase().startsWith(f + path.sep)));
-  const pool = here.length ? here : state.agents.filter((a) => a.live);
-  const label = vscode.window.tabGroups.activeTabGroup?.activeTab?.label;
-  if (label) {
-    const byTab = pool.find((a) => a.claudeName === label || a.name === label);
-    if (byTab) return byTab;
-  }
-  return pool[0];
+  const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+  return pickCurrent(state.agents, folders, vscode.window.tabGroups.activeTabGroup?.activeTab?.label);
 }
 
 function branchText(a: AgentInfo): string {

@@ -15,6 +15,7 @@ const collapsed = new Set<string>(vscode.getState()?.collapsed ?? []);
 
 let state: State | undefined;
 let isStale = false;
+let currentId: string | undefined;
 let lastHtml = "";
 /** While the user edits a name or drags a row, the table is not redrawn under their hands. */
 let busy = false;
@@ -22,11 +23,12 @@ let dragId: string | undefined;
 
 function draw(): void {
   if (busy) return;
-  const html = renderPanel(state, isStale, collapsed);
+  const html = renderPanel(state, isStale, collapsed, currentId);
   // Drawing only on change keeps the spinner and the flashing dot from restarting every two seconds.
   if (html === lastHtml) return;
   lastHtml = html;
   root.innerHTML = html;
+  root.querySelector("tr.agent.selected")?.scrollIntoView({ block: "nearest" });
 }
 
 function agentOf(el: Element): AgentInfo | undefined {
@@ -93,6 +95,7 @@ root.addEventListener("click", (e) => {
     if (collapsed.has(project)) collapsed.delete(project);
     else collapsed.add(project);
     vscode.setState({ collapsed: [...collapsed] });
+    vscode.postMessage({ type: "collapsed", projects: [...collapsed] });
     draw();
     return;
   }
@@ -152,7 +155,10 @@ window.addEventListener("message", (e: MessageEvent) => {
   if (e.data?.type !== "state") return;
   state = e.data.state;
   isStale = !!e.data.isStale;
+  currentId = e.data.currentId;
   draw();
 });
 
+// The extension needs the folded projects to know which rows the jump keys step over.
+vscode.postMessage({ type: "collapsed", projects: [...collapsed] });
 vscode.postMessage({ type: "ready" });

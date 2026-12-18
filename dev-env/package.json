@@ -2,22 +2,72 @@
   "name": "dev-env",
   "displayName": "Dev Env",
   "description": "A side panel that lists every Claude Code session as an agent: status, name, project, priority, branch, links, processes, logs and outputs.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "mishmish",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/michavardy/mishmish_software_factory" },
-  "engines": { "vscode": "^1.90.0" },
-  "categories": ["Other"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/michavardy/mishmish_software_factory"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
   "main": "./dist/extension.js",
-  "activationEvents": [],
-  "extensionDependencies": ["mishmish.session-ux"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionDependencies": [
+    "mishmish.session-ux"
+  ],
   "contributes": {
     "viewsContainers": {
-      "activitybar": [{ "id": "devEnv", "title": "Dev Env", "icon": "media/icon.svg" }]
+      "activitybar": [
+        {
+          "id": "devEnv",
+          "title": "Dev Env",
+          "icon": "media/icon.svg"
+        }
+      ]
     },
     "views": {
-      "devEnv": [{ "type": "webview", "id": "devEnv.agents", "name": "Agents" }]
+      "devEnv": [
+        {
+          "type": "webview",
+          "id": "devEnv.agents",
+          "name": "Agents"
+        }
+      ]
     },
-    "commands": [{ "command": "devEnv.open", "title": "Dev Env: Open panel" }]
+    "commands": [
+      {
+        "command": "devEnv.open",
+        "title": "Dev Env: Open panel"
+      },
+      {
+        "command": "devEnv.nextAgent",
+        "title": "Dev Env: Go to next agent"
+      },
+      {
+        "command": "devEnv.previousAgent",
+        "title": "Dev Env: Go to previous agent"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "devEnv.nextAgent",
+        "key": "ctrl+b down",
+        "mac": "cmd+b down",
+        "when": "activeWebviewPanelId == 'claudeVSCodePanel' || claude-vscode.sideBarActive || focusedView == 'devEnv.agents'"
+      },
+      {
+        "command": "devEnv.previousAgent",
+        "key": "ctrl+b up",
+        "mac": "cmd+b up",
+        "when": "activeWebviewPanelId == 'claudeVSCodePanel' || claude-vscode.sideBarActive || focusedView == 'devEnv.agents'"
+      }
+    ]
   }
 }

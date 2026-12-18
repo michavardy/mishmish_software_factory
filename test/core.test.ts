@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { groupAgents, renderPanel } from "../dev-env/src/webview/render";
+import { groupAgents, renderPanel, visibleOrder } from "../dev-env/src/webview/render";
 import { withBand, withoutBand } from "../session_ux/src/promptBox";
+import { agentsOfWindow, pickCurrent, stepId } from "../shared/current";
 import { remoteToWeb } from "../shared/git";
 import { pickProject, shortName } from "../shared/naming";
 import { parsePs, ProcessTree, summarize } from "../shared/processes";
@@ -163,5 +164,41 @@ describe("panel", () => {
     expect(html).not.toContain('data-id="1"');
     expect(renderPanel(state, false, new Set())).toContain("&lt;b&gt;one&lt;/b&gt;");
     expect(renderPanel(undefined, true, new Set())).toContain("Session UX is not running");
+  });
+  it("marks the session in front and lists rows in the order shown", () => {
+    const state = { updatedAt: 0, projectsDir: "", projects: [], agents };
+    const html = renderPanel(state, false, new Set(), "3");
+    expect(html.match(/class="agent selected"/g)).toHaveLength(1);
+    expect(html).toContain('class="agent selected" aria-selected="true" draggable="true" data-id="3"');
+    expect(visibleOrder(agents, new Set())).toEqual(["2", "3", "1"]);
+    expect(visibleOrder(agents, new Set(["beta"]))).toEqual(["3", "1"]);
+  });
+});
+
+describe("current session", () => {
+  const a = (id: string, cwd: string, o: Partial<AgentInfo> = {}): AgentInfo => ({
+    sessionId: id, live: true, status: "idle", name: id, autoName: id, claudeName: "Tab " + id, nameIsUser: false, project: "p", autoProject: "p",
+    projectIsUser: false, priority: false, cwd, urls: [], processes: [], outputs: [], lastEventAt: 0, ...o,
+  });
+  const agents = [a("a", "C:\\work\\app", { lastEventAt: 1 }), a("b", "c:/work/app/sub", { lastEventAt: 5 }), a("c", "C:\\work\\application"), a("d", "C:\\work\\app", { live: false, lastEventAt: 9 })];
+  const folders = ["c:\\work\\app"];
+  it("keeps to the sessions of the window", () => {
+    expect(agentsOfWindow(agents, folders).map((x) => x.sessionId)).toEqual(["a", "b", "d"]);
+    expect(agentsOfWindow(agents, [])).toHaveLength(4);
+  });
+  it("prefers the active tab, then the last jump, then the live session used last", () => {
+    expect(pickCurrent(agents, folders, "Tab a", "d")?.sessionId).toBe("a");
+    expect(pickCurrent(agents, folders, "README.md", "d")?.sessionId).toBe("d");
+    expect(pickCurrent(agents, folders, "README.md")?.sessionId).toBe("b");
+    expect(pickCurrent(agents, folders, "Tab c")?.sessionId).toBe("b"); // a tab of another window's session does not count
+  });
+  it("steps through the rows and wraps around", () => {
+    const order = ["x", "y", "z"];
+    expect(stepId(order, "x", 1)).toBe("y");
+    expect(stepId(order, "z", 1)).toBe("x");
+    expect(stepId(order, "x", -1)).toBe("z");
+    expect(stepId(order, undefined, 1)).toBe("x");
+    expect(stepId(order, "gone", -1)).toBe("z");
+    expect(stepId([], "x", 1)).toBeUndefined();
   });
 });

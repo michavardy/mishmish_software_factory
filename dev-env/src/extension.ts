@@ -1,23 +1,36 @@
-// Dev Env: the side panel. It shows what Session UX wrote and saves what the user changes.
+// Dev Env: the side panel. It shows what Session UX wrote, saves what the user changes,
+// marks the session in front, and jumps between sessions from the keyboard.
 import * as fs from "fs";
 import * as vscode from "vscode";
+import { agentsOfWindow, pickCurrent, stepId } from "../../shared/current";
 import { addProject, DATA_DIR, readState, setOverride, STATE_FILE } from "../../shared/store";
 import { State } from "../../shared/types";
+import { visibleOrder } from "./webview/render";
 
 /** Messages the panel sends. */
 type FromPanel =
   | { type: "ready" }
+  | { type: "collapsed"; projects: string[] }
   | { type: "rename"; sessionId: string; name: string }
   | { type: "project"; sessionId: string; project: string; isNew?: boolean }
   | { type: "priority"; sessionId: string; priority: boolean }
   | { type: "openUrl"; url: string }
   | { type: "openFile"; path: string; external?: boolean };
 
+function folders(): string[] {
+  return (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+}
+
 class AgentsView implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private lastSent = "";
+  private collapsed = new Set<string>();
+  /** The session the user last jumped to. It marks the row at once, before the tab is in front. */
+  private lastJumpedId: string | undefined;
 
-  constructor(private context: vscode.ExtensionContext) {}
+  constructor(private context: vscode.ExtensionContext) {
+    this.collapsed = new Set(context.workspaceState.get<string[]>("collapsed") ?? []);
+  }
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
@@ -36,6 +49,12 @@ class AgentsView implements vscode.WebviewViewProvider {
     view.onDidDispose(() => (this.view = undefined));
   }
 
+  private currentId(state: State | undefined): string | undefined {
+    if (!state) return undefined;
+    const label = vscode.window.tabGroups.activeTabGroup?.activeTab?.label;
+    return pickCurrent(state.agents, folders(), label, this.lastJumpedId)?.sessionId;
+  }
+
   /** Sends the state to the panel when it changed. */
   push(force = false): void {
     if (!this.view?.visible) return;
@@ -43,16 +62,53 @@ class AgentsView implements vscode.WebviewViewProvider {
     const now = Date.now();
     // Session UX rewrites the file every few seconds. An old file means it is not running.
     const isStale = !state || now - state.updatedAt > 20_000;
-    const body = JSON.stringify([state?.agents, state?.projects, isStale]);
+    const currentId = this.currentId(state);
+    const body = JSON.stringify([state?.agents, state?.projects, isStale, currentId]);
     if (!force && body === this.lastSent) return;
     this.lastSent = body;
-    void this.view.webview.postMessage({ type: "state", state, isStale });
+    void this.view.webview.postMessage({ type: "state", state, isStale, currentId });
+  }
+
+  /** The user moved to another tab by hand, so the tab decides again which row is marked. */
+  tabChanged(): void {
+    const state = readState();
+    const label = vscode.window.tabGroups.activeTabGroup?.activeTab?.label;
+    if (state && label && state.agents.some((a) => a.claudeName === label || a.name === label)) this.lastJumpedId = undefined;
+    this.push();
+  }
+
+  /** Brings the next or previous session of the table to the front and puts the cursor in its prompt. */
+  async jump(step: 1 | -1): Promise<void> {
+    const state = readState();
+    if (!state) return;
+    // Only sessions of this window: opening one that runs in another window would start it a second time here.
+    const mine = agentsOfWindow(state.agents, folders());
+    const order = visibleOrder(mine, this.collapsed);
+    const target = stepId(order, this.currentId(state), step);
+    if (!target) {
+      void vscode.window.showInformationMessage("Dev Env: there is no other session to go to.");
+      return;
+    }
+    this.lastJumpedId = target;
+    this.push();
+    try {
+      // Claude Code shows the tab of the session when it is open, and opens the session in a tab when it is not.
+      await vscode.commands.executeCommand("claude-vscode.editor.open", target);
+      await new Promise((r) => setTimeout(r, 120));
+      await vscode.commands.executeCommand("claude-vscode.focus", "fromElsewhere");
+    } catch (e: any) {
+      void vscode.window.showWarningMessage(`Dev Env: could not open the session. ${e?.message ?? e}`);
+    }
   }
 
   private onMessage(m: FromPanel): void {
     switch (m.type) {
       case "ready":
         this.push(true);
+        return;
+      case "collapsed":
+        this.collapsed = new Set(m.projects);
+        void this.context.workspaceState.update("collapsed", m.projects);
         return;
       case "rename":
         setOverride(m.sessionId, { name: m.name.trim() || undefined });
@@ -82,6 +138,10 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider("devEnv.agents", provider, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand("devEnv.open", () => vscode.commands.executeCommand("devEnv.agents.focus")),
+    vscode.commands.registerCommand("devEnv.nextAgent", () => provider.jump(1)),
+    vscode.commands.registerCommand("devEnv.previousAgent", () => provider.jump(-1)),
+    vscode.window.tabGroups.onDidChangeTabs(() => provider.tabChanged()),
+    vscode.window.tabGroups.onDidChangeTabGroups(() => provider.tabChanged()),
   );
 
   fs.mkdirSync(DATA_DIR, { recursive: true });

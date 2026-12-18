@@ -18,8 +18,8 @@ The pull request link also needs the [GitHub command line tool](https://cli.gith
 2. Install Session UX first, because Dev Env depends on it. Replace the file names with the ones you downloaded:
 
    ```
-   code --install-extension session-ux-0.1.0.vsix
-   code --install-extension dev-env-0.1.1.vsix
+   code --install-extension session-ux-0.1.1.vsix
+   code --install-extension dev-env-0.2.0.vsix
    ```
 
    You can also use "Extensions: Install from VSIX…" from the VS Code command palette.
@@ -114,6 +114,21 @@ Each row is one Claude Code session.
 
 Rows are grouped by project, as Session UX found it. Click a project to fold it. Drag a row onto another project to move the agent there.
 To move an agent to a project that is not in the list, click the session in the status bar and choose "Change project".
+
+### The session in front, and jumping between sessions
+
+The row of the Claude Code session that is in front in this window is marked with a translucent bar.
+
+| Keys | What happens |
+| --- | --- |
+| Ctrl+B then Down (Cmd+B then Down on a Mac) | Go to the next session in the table. |
+| Ctrl+B then Up (Cmd+B then Up on a Mac) | Go to the previous session in the table. |
+
+The session's tab comes to the front and the cursor lands in its prompt, so you can keep typing.
+The keys follow the order of the table, skip folded projects, and wrap around at the ends.
+They step through the sessions that were started in the folders of this window, and open a closed one in a tab.
+They work while a Claude Code tab or the Dev Env panel has the focus. Elsewhere Ctrl+B keeps its usual job of hiding the side bar.
+To use other keys, search for "Dev Env: Go to" in "Preferences: Open Keyboard Shortcuts".
 
 ## How the two fit together
 

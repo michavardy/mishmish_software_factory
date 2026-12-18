@@ -27,7 +27,7 @@ const state = { updatedAt: 0, projectsDir: "", projects: ["reports", "research n
 const css = readFileSync(join(root, "dev-env/media/panel.css"), "utf8");
 const theme = `:root{--vscode-foreground:#ccc;--vscode-font-family:Segoe UI,sans-serif;--vscode-font-size:13px;--vscode-sideBar-background:#252526;
 --vscode-descriptionForeground:#9d9d9d;--vscode-sideBarSectionHeader-background:#2d2d30;--vscode-list-hoverBackground:#2a2d2e;--vscode-badge-background:#4d4d4d;
---vscode-badge-foreground:#fff;--vscode-textLink-foreground:#3794ff;--vscode-disabledForeground:#777;--vscode-progressBar-background:#0e70c0}
+--vscode-badge-foreground:#fff;--vscode-textLink-foreground:#3794ff;--vscode-disabledForeground:#777;--vscode-progressBar-background:#0e70c0;--vscode-list-inactiveSelectionBackground:#37373d;--vscode-focusBorder:#007fd4}
 body{background:#252526}`;
-writeFileSync(join(root, "docs/preview.html"), `<!doctype html><meta charset="utf-8"><title>Dev Env preview</title><style>${theme}${css}</style><div id="root">${renderPanel(state, false, new Set(["reports"]))}</div>`);
+writeFileSync(join(root, "docs/preview.html"), `<!doctype html><meta charset="utf-8"><title>Dev Env preview</title><style>${theme}${css}</style><div id="root">${renderPanel(state, false, new Set(["reports"]), "2")}</div>`);
 console.log("wrote docs/preview.html");

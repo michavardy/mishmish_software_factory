@@ -23,7 +23,7 @@ function link(label: string, attrs: string, title = ""): string {
   return `<a href="#" ${attrs}${title ? ` title="${esc(title)}"` : ""}>${esc(label)}</a>`;
 }
 
-function row(a: AgentInfo): string {
+function row(a: AgentInfo, isCurrent: boolean): string {
   const status = `<span class="status ${a.status}" title="${esc(STATUS_LABEL[a.status] + (a.statusDetail ? ": " + a.statusDetail : ""))}"></span>`;
   const star = `<button class="star${a.priority ? " on" : ""}" data-act="star" title="${a.priority ? "High priority. Click to remove." : "Click to mark as high priority"}">${a.priority ? "★" : "☆"}</button>`;
   const name = `<span class="name${a.nameIsUser ? " user" : ""}" data-act="name" title="${esc(a.nameIsUser ? `Your name. Automatic name: ${a.autoName}` : "Double-click to rename")}">${esc(a.name)}</span>`;
@@ -48,7 +48,7 @@ function row(a: AgentInfo): string {
   const output = a.outputSummaryPath ? link(`${a.outputs.length} file${a.outputs.length === 1 ? "" : "s"}`, `data-file="${esc(a.outputSummaryPath)}" data-external="1"`, "Open a page with the images and HTML this session produced") : "";
 
   const cells = [status, star, name, branch, web, gh.join(" "), procs, logs, output];
-  return `<tr class="agent${a.live ? "" : " closed"}" draggable="true" data-id="${esc(a.sessionId)}">${cells.map((c, i) => `<td class="c${i}">${c}</td>`).join("")}</tr>`;
+  return `<tr class="agent${a.live ? "" : " closed"}${isCurrent ? " selected" : ""}"${isCurrent ? ' aria-selected="true"' : ""} draggable="true" data-id="${esc(a.sessionId)}">${cells.map((c, i) => `<td class="c${i}">${c}</td>`).join("")}</tr>`;
 }
 
 export function groupAgents(agents: AgentInfo[]): [string, AgentInfo[]][] {
@@ -69,7 +69,7 @@ export function groupAgents(agents: AgentInfo[]): [string, AgentInfo[]][] {
   });
 }
 
-export function renderPanel(state: State | undefined, isStale: boolean, collapsed: ReadonlySet<string>): string {
+export function renderPanel(state: State | undefined, isStale: boolean, collapsed: ReadonlySet<string>, currentId?: string): string {
   let html = "";
   if (isStale) {
     html += `<div class="hint">Session UX is not running, so this list is not being updated. Install or enable the <b>Session UX</b> extension, then reload the window.</div>`;
@@ -82,8 +82,15 @@ export function renderPanel(state: State | undefined, isStale: boolean, collapse
     const isClosed = collapsed.has(project);
     html += `<tbody class="group${isClosed ? " collapsed" : ""}" data-project="${esc(project)}">`;
     html += `<tr class="group-row" data-act="fold"><td colspan="${COLUMNS.length}"><span class="twisty">${isClosed ? "▸" : "▾"}</span> ${esc(project)} <span class="count">${list.length}</span></td></tr>`;
-    if (!isClosed) html += list.map(row).join("");
+    if (!isClosed) html += list.map((a) => row(a, a.sessionId === currentId)).join("");
     html += `</tbody>`;
   }
   return html + `</table>`;
+}
+
+/** Session ids in the order the table shows them, without the rows of folded projects. */
+export function visibleOrder(agents: AgentInfo[], collapsed: ReadonlySet<string>): string[] {
+  return groupAgents(agents.slice())
+    .filter(([project]) => !collapsed.has(project))
+    .flatMap(([, list]) => list.map((a) => a.sessionId));
 }
