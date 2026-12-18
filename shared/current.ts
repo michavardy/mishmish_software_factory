@@ -15,6 +15,17 @@ export function agentsOfWindow(agents: AgentInfo[], folders: string[]): AgentInf
   return agents.filter((a) => inFolder(a.cwd, folders));
 }
 
+/** The title Claude Code puts on the tab of a session: names over 25 characters are cut to 24 and an ellipsis. */
+export function tabTitle(name: string): string {
+  return name.length > 25 ? name.substring(0, 24) + "\u2026" : name;
+}
+
+/** True when a tab with this label can be the tab of the agent. Claude Code may pad a title with spaces to tell two tabs apart. */
+export function matchesTab(a: AgentInfo, label: string): boolean {
+  const l = label.trimEnd();
+  return [a.claudeName, a.name, a.autoName].some((n) => !!n && tabTitle(n).trimEnd() === l);
+}
+
 /**
  * The session in front: the one whose Claude tab is active, else the one the user last jumped to,
  * else the live session of this window that was active last.
@@ -23,7 +34,7 @@ export function pickCurrent(agents: AgentInfo[], folders: string[], activeTabLab
   const here = agentsOfWindow(agents, folders);
   const pool = here.length ? here : agents;
   if (activeTabLabel) {
-    const byTab = pool.find((a) => a.claudeName === activeTabLabel || a.name === activeTabLabel);
+    const byTab = pool.find((a) => matchesTab(a, activeTabLabel));
     if (byTab) return byTab;
   }
   const jumped = lastJumpedId ? pool.find((a) => a.sessionId === lastJumpedId) : undefined;

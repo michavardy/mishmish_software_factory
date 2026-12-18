@@ -2,7 +2,7 @@
   "name": "dev-env",
   "displayName": "Dev Env",
   "description": "A side panel that lists every Claude Code session as an agent: status, name, project, priority, branch, links, processes, logs and outputs.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "mishmish",
   "license": "MIT",
   "repository": {
@@ -60,13 +60,13 @@
         "command": "devEnv.nextAgent",
         "key": "ctrl+b down",
         "mac": "cmd+b down",
-        "when": "activeWebviewPanelId == 'claudeVSCodePanel' || claude-vscode.sideBarActive || focusedView == 'devEnv.agents'"
+        "when": "!editorTextFocus && !terminalFocus"
       },
       {
         "command": "devEnv.previousAgent",
         "key": "ctrl+b up",
         "mac": "cmd+b up",
-        "when": "activeWebviewPanelId == 'claudeVSCodePanel' || claude-vscode.sideBarActive || focusedView == 'devEnv.agents'"
+        "when": "!editorTextFocus && !terminalFocus"
       }
     ]
   }

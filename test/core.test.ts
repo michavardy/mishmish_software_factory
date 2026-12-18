@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { groupAgents, renderPanel, visibleOrder } from "../dev-env/src/webview/render";
 import { withBand, withoutBand } from "../session_ux/src/promptBox";
-import { agentsOfWindow, pickCurrent, stepId } from "../shared/current";
+import { agentsOfWindow, matchesTab, pickCurrent, stepId, tabTitle } from "../shared/current";
 import { remoteToWeb } from "../shared/git";
 import { pickProject, shortName } from "../shared/naming";
 import { parsePs, ProcessTree, summarize } from "../shared/processes";
@@ -191,6 +191,15 @@ describe("current session", () => {
     expect(pickCurrent(agents, folders, "README.md", "d")?.sessionId).toBe("d");
     expect(pickCurrent(agents, folders, "README.md")?.sessionId).toBe("b");
     expect(pickCurrent(agents, folders, "Tab c")?.sessionId).toBe("b"); // a tab of another window's session does not count
+  });
+  it("matches the tab title that Claude Code cuts short", () => {
+    const long = a("L", "C:\\work\\app", { claudeName: "Session_ux and dev-env extensions" });
+    expect(tabTitle("Session_ux and dev-env extensions")).toBe("Session_ux and dev-env e\u2026");
+    expect(tabTitle("Exactly twenty-five chars")).toBe("Exactly twenty-five chars");
+    expect(matchesTab(long, "Session_ux and dev-env e\u2026")).toBe(true);
+    expect(matchesTab(long, "Session_ux and dev-env e\u2026  ")).toBe(true); // padded to tell two tabs apart
+    expect(matchesTab(long, "Session_ux")).toBe(false);
+    expect(pickCurrent([...agents, long], folders, "Session_ux and dev-env e\u2026")?.sessionId).toBe("L");
   });
   it("steps through the rows and wraps around", () => {
     const order = ["x", "y", "z"];

@@ -31,6 +31,19 @@ function draw(): void {
   root.querySelector("tr.agent.selected")?.scrollIntoView({ block: "nearest" });
 }
 
+let pendingSelect: ReturnType<typeof setTimeout> | undefined;
+
+/** Marks the row at once and asks the extension to bring the session to the front. */
+function select(sessionId: string, wait: boolean): void {
+  clearTimeout(pendingSelect);
+  currentId = sessionId;
+  draw();
+  const send = () => vscode.postMessage({ type: "select", sessionId });
+  // A click on the name may be the first half of a double click, which renames. Opening the session then would take the focus away.
+  if (wait) pendingSelect = setTimeout(send, 280);
+  else send();
+}
+
 function agentOf(el: Element): AgentInfo | undefined {
   const id = el.closest<HTMLElement>("tr.agent")?.dataset.id;
   return state?.agents.find((a) => a.sessionId === id);
@@ -89,7 +102,11 @@ root.addEventListener("click", (e) => {
     return;
   }
   const act = target.closest<HTMLElement>("[data-act]");
-  if (!act) return;
+  if (!act || act.dataset.act === "name") {
+    const rowAgent = target.closest("input") ? undefined : agentOf(target);
+    if (rowAgent) select(rowAgent.sessionId, !!act);
+    return;
+  }
   if (act.dataset.act === "fold") {
     const project = act.closest<HTMLElement>("tbody")!.dataset.project!;
     if (collapsed.has(project)) collapsed.delete(project);
@@ -111,7 +128,10 @@ root.addEventListener("click", (e) => {
 root.addEventListener("dblclick", (e) => {
   const span = (e.target as HTMLElement).closest<HTMLElement>('[data-act="name"]');
   const agent = span && agentOf(span);
-  if (span && agent) editName(span, agent);
+  if (span && agent) {
+    clearTimeout(pendingSelect);
+    editName(span, agent);
+  }
 });
 
 // Dragging a row onto another project moves the agent there.

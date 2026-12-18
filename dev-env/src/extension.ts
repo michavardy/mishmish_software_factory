@@ -3,6 +3,7 @@
 import * as fs from "fs";
 import * as vscode from "vscode";
 import { agentsOfWindow, pickCurrent, stepId } from "../../shared/current";
+import * as path from "path";
 import { addProject, DATA_DIR, readState, setOverride, STATE_FILE } from "../../shared/store";
 import { State } from "../../shared/types";
 import { visibleOrder } from "./webview/render";
@@ -11,6 +12,7 @@ import { visibleOrder } from "./webview/render";
 type FromPanel =
   | { type: "ready" }
   | { type: "collapsed"; projects: string[] }
+  | { type: "select"; sessionId: string }
   | { type: "rename"; sessionId: string; name: string }
   | { type: "project"; sessionId: string; project: string; isNew?: boolean }
   | { type: "priority"; sessionId: string; priority: boolean }
@@ -21,12 +23,33 @@ function folders(): string[] {
   return (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
 }
 
+const LOG_FILE = path.join(DATA_DIR, "dev-env.log");
+
+/** A short log of tab changes and jumps, kept so a problem with the selection or the keys can be looked up afterwards. */
+function log(text: string): void {
+  try {
+    if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 200_000) fs.rmSync(LOG_FILE);
+    fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} ${text}\n`);
+  } catch {
+    /* the log is a convenience */
+  }
+}
+
+/** The title of the tab in front when it is a Claude Code tab, else undefined. */
+function claudeTabLabel(): string | undefined {
+  const tab = vscode.window.tabGroups.activeTabGroup?.activeTab;
+  if (!tab || !(tab.input instanceof vscode.TabInputWebview)) return undefined;
+  return tab.input.viewType.includes("claudeVSCodePanel") ? tab.label : undefined;
+}
+
 class AgentsView implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private lastSent = "";
   private collapsed = new Set<string>();
-  /** The session the user last jumped to. It marks the row at once, before the tab is in front. */
-  private lastJumpedId: string | undefined;
+  /** The session marked in the table. It stays marked while a tab that is not a session is in front. */
+  private markedId: string | undefined;
+  /** For a moment after a jump the tab in front is still the old one, so it must not decide the marked row. */
+  private ignoreTabUntil = 0;
 
   constructor(private context: vscode.ExtensionContext) {
     this.collapsed = new Set(context.workspaceState.get<string[]>("collapsed") ?? []);
@@ -51,8 +74,9 @@ class AgentsView implements vscode.WebviewViewProvider {
 
   private currentId(state: State | undefined): string | undefined {
     if (!state) return undefined;
-    const label = vscode.window.tabGroups.activeTabGroup?.activeTab?.label;
-    return pickCurrent(state.agents, folders(), label, this.lastJumpedId)?.sessionId;
+    const label = Date.now() < this.ignoreTabUntil ? undefined : claudeTabLabel();
+    this.markedId = pickCurrent(state.agents, folders(), label, this.markedId)?.sessionId;
+    return this.markedId;
   }
 
   /** Sends the state to the panel when it changed. */
@@ -69,12 +93,12 @@ class AgentsView implements vscode.WebviewViewProvider {
     void this.view.webview.postMessage({ type: "state", state, isStale, currentId });
   }
 
-  /** The user moved to another tab by hand, so the tab decides again which row is marked. */
+  /** Another tab came to the front: mark its row at once. */
   tabChanged(): void {
-    const state = readState();
-    const label = vscode.window.tabGroups.activeTabGroup?.activeTab?.label;
-    if (state && label && state.agents.some((a) => a.claudeName === label || a.name === label)) this.lastJumpedId = undefined;
+    const tab = vscode.window.tabGroups.activeTabGroup?.activeTab;
+    const viewType = tab?.input instanceof vscode.TabInputWebview ? tab.input.viewType : "";
     this.push();
+    log(`tab "${tab?.label ?? ""}" ${viewType} -> marked ${this.markedId ?? "none"}`);
   }
 
   /** Brings the next or previous session of the table to the front and puts the cursor in its prompt. */
@@ -89,14 +113,31 @@ class AgentsView implements vscode.WebviewViewProvider {
       void vscode.window.showInformationMessage("Dev Env: there is no other session to go to.");
       return;
     }
-    this.lastJumpedId = target;
+    log(`jump ${step > 0 ? "down" : "up"}: order ${order.length}, to ${target}`);
+    await this.open(target);
+  }
+
+  /** Brings one session to the front and puts the cursor in its prompt. */
+  async open(sessionId: string): Promise<void> {
+    const state = readState();
+    const agent = state?.agents.find((a) => a.sessionId === sessionId);
+    if (!state || !agent) return;
+    if (agent.live && !agentsOfWindow(state.agents, folders()).includes(agent)) {
+      // Opening it here would start the same session a second time.
+      void vscode.window.showInformationMessage(`Dev Env: "${agent.name}" runs in another VS Code window (${agent.cwd}).`);
+      return;
+    }
+    this.markedId = sessionId;
+    this.ignoreTabUntil = Date.now() + 1500;
     this.push();
     try {
       // Claude Code shows the tab of the session when it is open, and opens the session in a tab when it is not.
-      await vscode.commands.executeCommand("claude-vscode.editor.open", target);
+      await vscode.commands.executeCommand("claude-vscode.editor.open", sessionId);
       await new Promise((r) => setTimeout(r, 120));
       await vscode.commands.executeCommand("claude-vscode.focus", "fromElsewhere");
+      log(`opened ${sessionId} "${agent.name}"`);
     } catch (e: any) {
+      log(`open ${sessionId} failed: ${e?.message ?? e}`);
       void vscode.window.showWarningMessage(`Dev Env: could not open the session. ${e?.message ?? e}`);
     }
   }
@@ -109,6 +150,9 @@ class AgentsView implements vscode.WebviewViewProvider {
       case "collapsed":
         this.collapsed = new Set(m.projects);
         void this.context.workspaceState.update("collapsed", m.projects);
+        return;
+      case "select":
+        void this.open(m.sessionId);
         return;
       case "rename":
         setOverride(m.sessionId, { name: m.name.trim() || undefined });
