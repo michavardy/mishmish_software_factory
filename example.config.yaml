@@ -1,0 +1,40 @@
+# Server list for the Servers section of the Dev Env extension.
+#
+# Copy this file to config.yaml and put your own servers in it:
+#   Windows:      %USERPROFILE%\.dev-env\config.yaml
+#   macOS, Linux: ~/.dev-env/config.yaml
+# "Dev Env: Edit server config" does the copy for you and opens the file.
+# To keep the file somewhere else, set devEnv.serversConfig to its path.
+# Dev Env reads the file again whenever you save it.
+#
+# Each server runs in its own VS Code terminal. Fields:
+#   name       shown in the list. Must be unique.
+#   command    typed into the terminal, in your default shell.
+#   cwd        folder the command runs in. Optional.
+#   port       port the server listens on. Optional, but without it Dev Env
+#              cannot tell "starting" from "running" or find a server that
+#              was started somewhere else.
+#   url        address to open in a browser. Default: http://localhost:<port>
+#   autostart  true to start the server when VS Code starts. Default: false
+#   env        extra environment variables. Optional.
+
+servers:
+  - name: web
+    cwd: C:\Users\me\projects\my-app\web
+    command: npm run dev
+    port: 3000
+    autostart: true
+
+  - name: api
+    cwd: C:\Users\me\projects\my-app
+    command: python -m uvicorn app.main:app --port 8000
+    port: 8000
+    url: http://localhost:8000/docs
+    autostart: true
+    env:
+      APP_ENV: dev
+
+  # A process with no port, such as a worker or a tunnel.
+  - name: worker
+    cwd: C:\Users\me\projects\my-app
+    command: python -m app.worker

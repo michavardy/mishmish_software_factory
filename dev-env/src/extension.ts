@@ -7,6 +7,7 @@ import * as path from "path";
 import { applyOverrides } from "../../shared/overrides";
 import { addProject, DATA_DIR, readOverrides, readState, setOverride, STATE_FILE } from "../../shared/store";
 import { State } from "../../shared/types";
+import { ServerManager, ServersView } from "./servers/manager";
 import { visibleOrder } from "./webview/render";
 
 /** Messages the panel sends. */
@@ -190,6 +191,17 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.tabGroups.onDidChangeTabs(() => provider.tabChanged()),
     vscode.window.tabGroups.onDidChangeTabGroups(() => provider.tabChanged()),
   );
+
+  const servers = new ServerManager(context);
+  context.subscriptions.push(
+    servers,
+    vscode.window.registerWebviewViewProvider("devEnv.servers", new ServersView(context, servers), { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.commands.registerCommand("devEnv.servers.startAll", () => servers.startAll()),
+    vscode.commands.registerCommand("devEnv.servers.stopAll", () => servers.stopAll()),
+    vscode.commands.registerCommand("devEnv.servers.openConfig", () => servers.openConfig()),
+    vscode.commands.registerCommand("devEnv.servers.reload", () => servers.reload()),
+  );
+  if (vscode.workspace.getConfiguration("devEnv").get<boolean>("startServersOnStartup") ?? true) void servers.startup();
 
   fs.mkdirSync(DATA_DIR, { recursive: true });
   let watcher: fs.FSWatcher | undefined;

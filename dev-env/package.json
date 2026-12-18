@@ -1,8 +1,8 @@
 {
   "name": "dev-env",
   "displayName": "Dev Env",
-  "description": "A side panel that lists every Claude Code session as an agent: status, name, project, priority, branch, links, processes, logs and outputs.",
-  "version": "0.3.0",
+  "description": "A side panel that lists every Claude Code session as an agent, and starts, stops and watches your local servers.",
+  "version": "0.4.0",
   "publisher": "mishmish",
   "license": "MIT",
   "repository": {
@@ -38,6 +38,11 @@
           "type": "webview",
           "id": "devEnv.agents",
           "name": "Agents"
+        },
+        {
+          "type": "webview",
+          "id": "devEnv.servers",
+          "name": "Servers"
         }
       ]
     },
@@ -53,6 +58,26 @@
       {
         "command": "devEnv.previousAgent",
         "title": "Dev Env: Go to previous agent"
+      },
+      {
+        "command": "devEnv.servers.startAll",
+        "title": "Dev Env: Start all servers",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "devEnv.servers.stopAll",
+        "title": "Dev Env: Stop all servers",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "devEnv.servers.openConfig",
+        "title": "Dev Env: Edit server config",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "devEnv.servers.reload",
+        "title": "Dev Env: Reload server config",
+        "icon": "$(refresh)"
       }
     ],
     "keybindings": [
@@ -68,6 +93,45 @@
         "mac": "cmd+b up",
         "when": "!editorTextFocus && !terminalFocus"
       }
-    ]
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "devEnv.servers.startAll",
+          "when": "view == devEnv.servers",
+          "group": "navigation@1"
+        },
+        {
+          "command": "devEnv.servers.stopAll",
+          "when": "view == devEnv.servers",
+          "group": "navigation@2"
+        },
+        {
+          "command": "devEnv.servers.reload",
+          "when": "view == devEnv.servers",
+          "group": "navigation@3"
+        },
+        {
+          "command": "devEnv.servers.openConfig",
+          "when": "view == devEnv.servers",
+          "group": "navigation@4"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Dev Env",
+      "properties": {
+        "devEnv.serversConfig": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the server list (config.yaml). Leave empty to use .dev-env/config.yaml in your home folder."
+        },
+        "devEnv.startServersOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "description": "When VS Code starts, start the servers marked autostart, and those that were running in this window before it was reloaded."
+        }
+      }
+    }
   }
 }

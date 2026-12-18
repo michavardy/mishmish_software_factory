@@ -5,3 +5,6 @@ dist/
 *.map
 session_ux/LICENSE
 dev-env/LICENSE
+dev-env/example.config.yaml
+# Your own server list. example.config.yaml is the template.
+config.yaml

@@ -51,6 +51,7 @@ The new build runs only after the window reloads: tell the user to run "Develope
 - Add the new feature to the list of what its extension does. Describe what the user sees, not the code.
 - Update the settings and commands tables when you add, rename or remove one.
 - Update the install section when the requirements or the steps change.
+- When the server manager gains or changes a config field, update `example.config.yaml` and the field table in the README together. Never commit a `config.yaml`: it is each user's own list.
 
 ## 6. Commit, push and release
 

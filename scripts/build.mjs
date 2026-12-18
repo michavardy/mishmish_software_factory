@@ -38,10 +38,13 @@ for (const name of targets) {
     target: "node20",
     external: ["vscode"],
   });
-  const webview = join(dir, "src/webview/main.ts");
-  if (existsSync(webview)) {
-    await esbuild.build({ entryPoints: [webview], bundle: true, outfile: join(dir, "dist/webview.js"), platform: "browser", format: "iife", target: "es2022" });
+  // Each section of a panel is its own small browser script.
+  for (const [entry, out] of [["main.ts", "webview.js"], ["servers.ts", "servers.js"]]) {
+    const file = join(dir, "src/webview", entry);
+    if (existsSync(file)) await esbuild.build({ entryPoints: [file], bundle: true, outfile: join(dir, "dist", out), platform: "browser", format: "iife", target: "es2022" });
   }
+  // Dev Env creates the user's config.yaml from this example.
+  if (name === "dev-env") cpSync(join(root, "example.config.yaml"), join(dir, "example.config.yaml"));
   // Each .vsix carries the licence of the repository.
   cpSync(join(root, "LICENSE"), join(dir, "LICENSE"));
   console.log(`built ${name}`);

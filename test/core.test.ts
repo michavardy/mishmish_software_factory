@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { parseConfig, statusOf } from "../dev-env/src/servers/config";
+import { renderServers } from "../dev-env/src/servers/render";
 import { groupAgents, renderMenu, renderPanel, visibleOrder } from "../dev-env/src/webview/render";
 import { withBand, withoutBand } from "../session_ux/src/promptBox";
 import { agentsOfWindow, matchesTab, pickCurrent, stepId, tabTitle } from "../shared/current";
@@ -223,5 +225,57 @@ describe("current session", () => {
     expect(stepId(order, undefined, 1)).toBe("x");
     expect(stepId(order, "gone", -1)).toBe("z");
     expect(stepId([], "x", 1)).toBeUndefined();
+  });
+});
+
+describe("server manager", () => {
+  it("reads servers from YAML and fills in the link", () => {
+    const { servers, errors } = parseConfig(`
+servers:
+  - name: web
+    cwd: C:\\apps\\web
+    command: npm run dev
+    port: 3000
+    autostart: true
+  - name: api
+    command: uvicorn app:app
+    port: "8000"
+    url: http://localhost:8000/docs
+    env: { APP_ENV: dev, WORKERS: 2 }
+  - name: worker
+    command: python worker.py
+`);
+    expect(errors).toEqual([]);
+    expect(servers).toEqual([
+      { name: "web", cwd: "C:\\apps\\web", command: "npm run dev", port: 3000, url: "http://localhost:3000", autostart: true, env: undefined },
+      { name: "api", cwd: undefined, command: "uvicorn app:app", port: 8000, url: "http://localhost:8000/docs", autostart: false, env: { APP_ENV: "dev", WORKERS: "2" } },
+      { name: "worker", cwd: undefined, command: "python worker.py", port: undefined, url: undefined, autostart: false, env: undefined },
+    ]);
+  });
+  it("names what is wrong with a config and keeps the good servers", () => {
+    const { servers, errors } = parseConfig("servers:\n  - name: a\n    command: x\n  - name: a\n    command: y\n  - command: z\n  - name: p\n    command: q\n    port: 99999\n");
+    expect(servers.map((s) => s.name)).toEqual(["a", "p"]);
+    expect(servers[1].port).toBeUndefined();
+    expect(errors).toHaveLength(3);
+    expect(parseConfig("servers: [").errors[0]).toContain("not valid YAML");
+    expect(parseConfig("other: 1").errors).toEqual(['The file has no "servers" list.']);
+  });
+  it("works out the status from the terminal and the port", () => {
+    expect(statusOf("alive", undefined, true, false).status).toBe("starting");
+    expect(statusOf("alive", undefined, true, true).status).toBe("running");
+    expect(statusOf("alive", undefined, false, false).status).toBe("running");
+    expect(statusOf("ended", 1, true, false).status).toBe("crashed");
+    expect(statusOf("ended", 0, true, false).status).toBe("stopped");
+    expect(statusOf("none", undefined, true, true).status).toBe("external");
+    expect(statusOf("none", undefined, true, false).status).toBe("stopped");
+  });
+  it("draws the list with the right buttons", () => {
+    const row = (o: any) => ({ name: "web", command: "npm run dev", port: 3000, url: "http://localhost:3000", autostart: true, status: "running", hasTerminal: true, ...o });
+    const html = renderServers({ configPath: "c.yaml", hasConfig: true, errors: ["bad <thing>"], rows: [row({}), row({ name: "api", status: "stopped", hasTerminal: false, autostart: false })] });
+    expect(html).toContain('data-act="stop"');
+    expect(html).toContain('data-act="start"');
+    expect(html).toContain("bad &lt;thing&gt;");
+    expect(html.match(/data-act="logs"[^>]* disabled/g)).toHaveLength(1);
+    expect(renderServers({ configPath: "c.yaml", hasConfig: false, errors: [], rows: [] })).toContain("Create config.yaml");
   });
 });

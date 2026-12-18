@@ -327,3 +327,60 @@ tr.agent.selected td:first-child {
   color: var(--vscode-textLink-foreground);
 }
 
+
+/* Servers section */
+.status.external {
+  border: 2px solid var(--vscode-testing-iconPassed, #3fb950);
+}
+table.servers td.c0 {
+  padding-left: 12px;
+}
+.srv-name {
+  font-weight: 600;
+}
+tr.server.stopped .srv-name {
+  font-weight: 400;
+  color: var(--vscode-descriptionForeground);
+}
+a.off {
+  color: var(--vscode-descriptionForeground);
+}
+td.acts {
+  white-space: nowrap;
+}
+button.act {
+  font: inherit;
+  min-width: 22px;
+  height: 20px;
+  margin-right: 3px;
+  padding: 0 5px;
+  cursor: pointer;
+  color: var(--vscode-foreground);
+  background: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.2));
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+}
+button.act:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground, rgba(128, 128, 128, 0.35));
+}
+button.act:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+button.primary {
+  font: inherit;
+  margin-top: 8px;
+  padding: 4px 10px;
+  cursor: pointer;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 0;
+  border-radius: 2px;
+}
+button.primary:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+code {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.92em;
+}

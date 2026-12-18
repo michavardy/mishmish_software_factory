@@ -3,7 +3,7 @@
 Two VS Code extensions for people who run several [Claude Code](https://claude.com/claude-code) sessions at once.
 
 - **Session UX** works out what each Claude Code session is about: a short name, its project, git branch, GitHub links and running processes. It shows this for the current session above the Claude prompt and in the status bar.
-- **Dev Env** adds a side panel that lists every session as an agent in one table, grouped by project.
+- **Dev Env** adds a side panel that lists every session as an agent in one table, grouped by project. It also has a server manager that starts, stops and watches your local servers from one list.
 
 ![The Agents table of Dev Env](docs/preview.png)
 
@@ -19,7 +19,7 @@ The pull request link also needs the [GitHub command line tool](https://cli.gith
 
    ```
    code --install-extension session-ux-0.1.3.vsix
-   code --install-extension dev-env-0.3.0.vsix
+   code --install-extension dev-env-0.4.0.vsix
    ```
 
    You can also use "Extensions: Install from VSIX…" from the VS Code command palette.
@@ -131,6 +131,54 @@ They work everywhere except in a text editor and in a terminal, where Ctrl+B kee
 If the selection or the keys misbehave, `~/.claude/session-ux/dev-env.log` records each tab change and each jump.
 To use other keys, search for "Dev Env: Go to" in "Preferences: Open Keyboard Shortcuts".
 
+### Server manager
+
+The Dev Env drawer has a second foldable section, Servers. It runs the servers you list in a YAML file, each in its own VS Code terminal.
+
+![The Servers section](docs/servers.png)
+
+**Set it up.** Run "Dev Env: Edit server config" (or click the gear in the title bar of the section). The first time, this copies [example.config.yaml](example.config.yaml) to `config.yaml` in the `.dev-env` folder of your home folder and opens it. Replace the example servers with your own and save; Dev Env reads the file again on every save.
+
+```yaml
+servers:
+  - name: web
+    cwd: C:\Users\me\projects\my-app\web
+    command: npm run dev
+    port: 3000
+    autostart: true
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Shown in the list. Must be unique. |
+| `command` | Typed into the terminal, in your default shell. |
+| `cwd` | Folder the command runs in. Optional. |
+| `port` | Port the server listens on. Optional, but needed to tell "starting" from "running". |
+| `url` | Address to open in a browser. Default: `http://localhost:<port>`. |
+| `autostart` | `true` to start the server when VS Code starts. Default: `false`. |
+| `env` | Extra environment variables. Optional. |
+
+**Use it.**
+
+| In the list | What it does |
+| --- | --- |
+| Status dot | Grey ring: stopped. Spinner: started, port not answering yet. Green: running. Red: the command ended with an error. Green ring: the port answers, but the server was started outside this window. |
+| Port, Link | The port number, and a link that opens the address in your browser. |
+| ▶ / ■ | Start or stop. Stopping closes the terminal of the server. |
+| ↻ | Restart. |
+| logs | Shows the terminal of the server. |
+
+The title bar of the section has buttons to start all, stop all, reload the config and edit it.
+
+**At startup** Dev Env starts the servers marked `autostart: true`, and those that were running in this window before it was reloaded. A server whose port already answers, or that another VS Code window runs, is not started a second time. Turn this off with the setting `devEnv.startServersOnStartup`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `devEnv.serversConfig` | `.dev-env/config.yaml` in your home folder | Path to the server list. |
+| `devEnv.startServersOnStartup` | true | Start servers when VS Code starts. |
+
+Reloading or closing the window stops the servers it runs, because they live in its terminals.
+
 ## How the two fit together
 
 Session UX scans `~/.claude/sessions` and the transcripts in `~/.claude/projects` every two seconds and writes the result to `~/.claude/session-ux/state.json`.
@@ -143,6 +191,7 @@ Nothing leaves your machine except the `gh pr view` call to GitHub.
 - A permission prompt is detected for file edits. A command that waits for permission looks the same as a command that runs, so it shows as working.
 - A log link needs a process that Claude started in the background, because only those write their output to a file.
 - The row above the prompt needs a Claude Code version that supports mods.
+- The server manager knows that a command ended only when the terminal has shell integration (VS Code 1.93 or newer, with PowerShell, bash, zsh or fish). Without it, a server with no port shows as running until you stop it.
 
 ## Develop
 
