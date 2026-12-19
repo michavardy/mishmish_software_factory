@@ -60,7 +60,9 @@ function row(a: AgentInfo, isCurrent: boolean, remoteAll: boolean): string {
     .filter((p) => p.logPath)
     .map((p) => `<div>${link(a.processes.length > 1 ? `log ${p.pid}` : "log", `data-file="${esc(p.logPath)}"`, p.logPath)}</div>`)
     .join("");
-  const output = a.outputSummaryPath ? link(`${a.outputs.length} file${a.outputs.length === 1 ? "" : "s"}`, `data-file="${esc(a.outputSummaryPath)}" data-external="1"`, "Open a page with the images and HTML this session produced") : "";
+  const transcript = `<div>${link("transcript", `data-act="transcript"`, "Open the whole conversation of this agent in a tab: its thoughts, every tool call and every result in full. Ctrl+B then T does the same for the marked row.")}</div>`;
+  const files = a.outputSummaryPath ? link(`${a.outputs.length} file${a.outputs.length === 1 ? "" : "s"}`, `data-file="${esc(a.outputSummaryPath)}" data-external="1"`, "Open a page with the images and HTML this session produced") : "";
+  const output = transcript + (files ? `<div>${files}</div>` : "");
 
   const cells = [status, star, name, branch, web, gh.join(" "), procs, logs, output];
   return `<tr class="agent${a.live ? "" : " closed"}${isCurrent ? " selected" : ""}"${isCurrent ? ' aria-selected="true"' : ""} draggable="true" data-id="${esc(a.sessionId)}">${cells.map((c, i) => `<td class="c${i}">${c}</td>`).join("")}</tr>`;

@@ -7,6 +7,7 @@ import { withBand, withoutBand } from "../session_ux/src/promptBox";
 import { agentsOfWindow, matchesTab, pickCurrent, stepId, tabTitle } from "../shared/current";
 import { remoteToWeb } from "../shared/git";
 import { pickProject, shortName } from "../shared/naming";
+import { Conversation, entryHtml, MAX_BLOCK } from "../shared/conversation";
 import { applyOverrides, isArchived } from "../shared/overrides";
 import { parsePs, ProcessTree, summarize } from "../shared/processes";
 import { TranscriptState } from "../shared/transcript";
@@ -234,6 +235,11 @@ describe("panel", () => {
     expect(visibleOrder(agents, new Set())).toEqual(["2", "3", "1"]);
     expect(visibleOrder(agents, new Set(["beta"]))).toEqual(["3", "1"]);
   });
+
+  it("offers the transcript on every row, also when the session wrote no files", () => {
+    const html = renderPanel({ updatedAt: 0, projectsDir: "", projects: [], agents: [agent({ sessionId: "s1" })] }, false, new Set());
+    expect(html).toContain('data-act="transcript"');
+  });
 });
 
 describe("current session", () => {
@@ -322,5 +328,48 @@ servers:
     expect(html).toContain("bad &lt;thing&gt;");
     expect(html.match(/data-act="logs"[^>]* disabled/g)).toHaveLength(1);
     expect(renderServers({ configPath: "c.yaml", hasConfig: false, errors: [], rows: [] })).toContain("Create config.yaml");
+  });
+});
+
+describe("conversation", () => {
+  it("gives the whole conversation in order: prompt, thoughts, replies, tool calls and full results", () => {
+    const talk = new Conversation();
+    const long = "line\n".repeat(400);
+    const entries = [
+      JSON.stringify({ type: "api-request", params: { model: "x" } }),
+      user(0, "build it"),
+      assistant(1, [{ type: "thinking", thinking: "", signature: "s" }], null, { thinkingDurationMs: 3200 }),
+      assistant(2, [{ type: "thinking", thinking: "The card needs a time.", signature: "s" }, { type: "text", text: "I will add it." }, toolUse("r1", "Read", { file_path: "a.ts" })]),
+      JSON.stringify({ type: "user", timestamp: at(3), message: { content: [{ type: "tool_result", tool_use_id: "r1", content: [{ type: "text", text: long }] }] } }),
+      assistant(4, [toolUse("b1", "Bash", { command: "npm test" })]),
+      JSON.stringify({ type: "user", timestamp: at(5), message: { content: [{ type: "tool_result", tool_use_id: "b1", content: "denied", is_error: true }] } }),
+      '{"type":"assistant","message":{"content":[{"type":"te',
+    ].flatMap((l) => talk.feed(l));
+    expect(entries.map((e) => [e.kind, e.title])).toEqual([
+      ["prompt", "Prompt"],
+      ["thought", "Thought for 3.2 s (not recorded)"],
+      ["thought", "Thought"],
+      ["reply", "Reply"],
+      ["tool", "Read a.ts"],
+      ["result", "Result: Read a.ts"],
+      ["tool", "Run: npm test"],
+      ["error", "Failed: Run: npm test"],
+    ]);
+    expect(entries[2].body).toBe("The card needs a time.");
+    expect(entries[5].body).toBe(long); // nothing is cut from a result
+    expect(JSON.parse(entries[6].body)).toEqual({ command: "npm test" });
+  });
+
+  it("draws thoughts open, tool results folded, and escapes what the agent wrote", () => {
+    const thought = entryHtml({ kind: "thought", at: 0, title: "Thought", body: "is 1 < 2?" });
+    expect(thought).toContain('class="e thought"');
+    expect(thought).toContain("is 1 &lt; 2?");
+    const result = entryHtml({ kind: "result", at: 0, title: "Result: Read", body: "<b>\nx" });
+    expect(result.startsWith("<details")).toBe(true);
+    expect(result).toContain("&lt;b&gt;");
+    expect(result).toContain("2 lines");
+    expect(entryHtml({ kind: "thought", at: 0, title: "Thought (not recorded)", body: "" })).not.toContain("<pre>");
+    const huge = entryHtml({ kind: "result", at: 0, title: "Result", body: "x".repeat(MAX_BLOCK + 50) });
+    expect(huge).toContain("50 more characters are in the transcript file");
   });
 });

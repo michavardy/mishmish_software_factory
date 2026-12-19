@@ -2,7 +2,7 @@
   "name": "dev-env",
   "displayName": "Dev Env",
   "description": "A side panel that lists every Claude Code session as an agent, and starts, stops and watches your local servers.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "mishmish",
   "license": "MIT",
   "repository": {
@@ -17,7 +17,8 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onUri"
   ],
   "extensionDependencies": [
     "mishmish.session-ux"
@@ -73,6 +74,10 @@
         "title": "Dev Env: Archive the marked agent"
       },
       {
+        "command": "devEnv.showTranscript",
+        "title": "Dev Env: Show the transcript of the marked agent (thoughts and full output)"
+      },
+      {
         "command": "devEnv.servers.startAll",
         "title": "Dev Env: Start all servers",
         "icon": "$(run-all)"
@@ -110,6 +115,12 @@
         "command": "devEnv.newAgent",
         "key": "ctrl+b n",
         "mac": "cmd+b n",
+        "when": "!editorTextFocus && !terminalFocus"
+      },
+      {
+        "command": "devEnv.showTranscript",
+        "key": "ctrl+b t",
+        "mac": "cmd+b t",
         "when": "!editorTextFocus && !terminalFocus"
       },
       {

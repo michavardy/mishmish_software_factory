@@ -156,6 +156,13 @@ function openMenu(button: HTMLElement, a: AgentInfo): void {
 
 root.addEventListener("click", (e) => {
   const target = e.target as HTMLElement;
+  const transcript = target.closest<HTMLElement>('a[data-act="transcript"]');
+  if (transcript) {
+    e.preventDefault();
+    const agent = agentOf(transcript);
+    if (agent) vscode.postMessage({ type: "transcript", sessionId: agent.sessionId });
+    return;
+  }
   const a = target.closest<HTMLElement>("a[data-url], a[data-file]");
   if (a) {
     e.preventDefault();

@@ -110,9 +110,22 @@ Each row is one Claude Code session.
 | GitHub | The GitHub mark opens the repository. A pull request of the branch shows next to it as a link. |
 | Process | Process id and a short description. Hover for the full command. |
 | Logs | Opens the output of a process that the session started in the background. |
-| Output | Opens a page with the images and HTML files the session wrote. |
+| Output | "transcript" opens the agent's whole conversation in a tab (below). "N files" opens a page with the images and HTML files the session wrote. |
 
 Rows are grouped by project, as Session UX found it. Click a project to fold it. Drag a row onto another project to move the agent there.
+
+### The transcript of an agent
+
+Click "transcript" in the Output column to see everything an agent did, in order, in one tab:
+each prompt, each thought, each reply, every tool call with its full input, and every result in full.
+Tool calls and results are folded; click one to open it. The tab follows the agent while it works.
+The boxes at the top hide the thoughts or the tool calls, and "Open session" brings up the session's Claude Code tab to carry it on by hand.
+This also works for sessions that another program runs without a window, such as `claude -p`.
+
+Thoughts show only when Claude Code recorded them. By default it saves a thought as an empty block, and the tab then says "Thought for 3 s (not recorded)".
+To have them recorded, set `"showThinkingSummaries": true` in `~/.claude/settings.json`, or start a headless agent with `--thinking-display summarized`. What is recorded is a summary of the thinking, not every word.
+
+Another program can open a transcript with the link `vscode://mishmish.dev-env/transcript?session=<session id>`.
 
 ### The session in front, and jumping between sessions
 
@@ -125,6 +138,7 @@ Click a row to bring that session to the front with the cursor in its prompt. A 
 | Ctrl+B then Up (Cmd+B then Up on a Mac) | Go to the previous session in the table. |
 | Ctrl+B then N (Cmd+B then N on a Mac) | Open a new Claude Code session with the cursor in its prompt. |
 | Ctrl+B then Delete (Cmd+B then Delete on a Mac) | Archive the marked session, like its bin icon. |
+| Ctrl+B then T (Cmd+B then T on a Mac) | Open the transcript of the marked session. |
 
 The session's tab comes to the front and the cursor lands in its prompt, so you can keep typing.
 The keys follow the order of the table, skip folded projects, and wrap around at the ends.

@@ -9,6 +9,7 @@ import { addProject, DATA_DIR, readOverrides, readState, setOverride, STATE_FILE
 import { State } from "../../shared/types";
 import { isRemoteControlOn, REMOTE_COMMAND, setRemoteControl } from "./remote";
 import { ServerManager, ServersView } from "./servers/manager";
+import { Transcripts } from "./transcript";
 import { visibleOrder } from "./webview/render";
 
 /** Messages the panel sends. */
@@ -21,6 +22,7 @@ type FromPanel =
   | { type: "priority"; sessionId: string; priority: boolean }
   | { type: "archive"; sessionId: string }
   | { type: "remote"; sessionId: string }
+  | { type: "transcript"; sessionId: string }
   | { type: "openUrl"; url: string }
   | { type: "openFile"; path: string; external?: boolean };
 
@@ -56,8 +58,26 @@ class AgentsView implements vscode.WebviewViewProvider {
   /** For a moment after a jump the tab in front is still the old one, so it must not decide the marked row. */
   private ignoreTabUntil = 0;
 
+  readonly transcripts = new Transcripts((sessionId) => void this.open(sessionId));
+
   constructor(private context: vscode.ExtensionContext) {
     this.collapsed = new Set(context.workspaceState.get<string[]>("collapsed") ?? []);
+  }
+
+  /**
+   * Opens the transcript tab of a session: thoughts, tool calls and results in full.
+   * Without an id it is the marked row. The id may come from a link, so it need not be in the table.
+   */
+  showTranscript(sessionId?: string): void {
+    const state = this.shownState() ?? readState();
+    const id = sessionId ?? this.currentId(state);
+    if (!id) {
+      void vscode.window.showInformationMessage("Dev Env: no session is marked.");
+      return;
+    }
+    const agent = state?.agents.find((a) => a.sessionId === id);
+    log(`transcript ${id} "${agent?.name ?? ""}"`);
+    this.transcripts.show(id, agent?.name ?? agent?.claudeName);
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -275,6 +295,9 @@ class AgentsView implements vscode.WebviewViewProvider {
       case "archive":
         void this.archive(m.sessionId);
         return;
+      case "transcript":
+        this.showTranscript(m.sessionId);
+        return;
       case "priority":
         setOverride(m.sessionId, { priority: m.priority || undefined });
         break;
@@ -300,6 +323,16 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("devEnv.archiveAgent", () => provider.archive()),
     vscode.commands.registerCommand("devEnv.newAgent", () => provider.newSession()),
     vscode.commands.registerCommand("devEnv.remoteControlAll", () => provider.toggleRemoteAll()),
+    vscode.commands.registerCommand("devEnv.showTranscript", () => provider.showTranscript()),
+    provider.transcripts,
+    // vscode://mishmish.dev-env/transcript?session=<id>: another program (the Story book page of a project) opens a transcript.
+    vscode.window.registerUriHandler({
+      handleUri(uri: vscode.Uri) {
+        const session = new URLSearchParams(uri.query).get("session") ?? "";
+        log(`link ${uri.path} ${session}`);
+        if (uri.path === "/transcript" && /^[0-9a-f-]{8,64}$/i.test(session)) provider.showTranscript(session);
+      },
+    }),
     vscode.window.tabGroups.onDidChangeTabs(() => provider.tabChanged()),
     vscode.window.tabGroups.onDidChangeTabGroups(() => provider.tabChanged()),
   );
