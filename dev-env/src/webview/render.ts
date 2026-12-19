@@ -1,4 +1,5 @@
 // State -> HTML of the Agents table. Pure, so tests and the preview page use it without VS Code.
+import { idleToClose } from "../../../shared/overrides";
 import type { AgentInfo, AgentStatus, State } from "../../../shared/types";
 
 export function esc(s: unknown): string {
@@ -86,6 +87,13 @@ export function groupAgents(agents: AgentInfo[]): [string, AgentInfo[]][] {
   });
 }
 
+/** The button on a project heading that closes the idle agents of that project only. */
+function groupClose(project: string, list: AgentInfo[]): string {
+  const n = idleToClose(list).length;
+  if (!n) return "";
+  return `<button class="group-btn" data-act="close-idle" data-project="${esc(project)}" title="${esc(`Close the ${n} idle agent${n === 1 ? "" : "s"} of ${project} that ${n === 1 ? "has" : "have"} no star`)}">close ${n} idle</button>`;
+}
+
 export function renderPanel(state: State | undefined, isStale: boolean, collapsed: ReadonlySet<string>, currentId?: string, remoteAll = false): string {
   let html = "";
   if (isStale) {
@@ -94,11 +102,13 @@ export function renderPanel(state: State | undefined, isStale: boolean, collapse
   const agents = state?.agents ?? [];
   if (!agents.length) return html + (isStale ? "" : `<div class="empty">No Claude Code sessions yet. Start one and it shows up here.</div>`);
 
+  const idle = idleToClose(agents).length;
+  html += `<div class="toolbar"><button class="bar-btn" data-act="close-idle"${idle ? "" : " disabled"} title="Close every agent that is doing nothing (idle or just finished) and has no star: its tab is closed and its row leaves this list. Starred, working, waiting and broken agents stay.">Close idle agents${idle ? ` <span class="count">${idle}</span>` : ""}</button></div>`;
   html += `<table class="agents"><thead><tr>${COLUMNS.map((c) => `<th>${c}</th>`).join("")}</tr></thead>`;
   for (const [project, list] of groupAgents(agents)) {
     const isClosed = collapsed.has(project);
     html += `<tbody class="group${isClosed ? " collapsed" : ""}" data-project="${esc(project)}">`;
-    html += `<tr class="group-row" data-act="fold"><td colspan="${COLUMNS.length}"><span class="twisty">${isClosed ? "▸" : "▾"}</span> ${esc(project)} <span class="count">${list.length}</span></td></tr>`;
+    html += `<tr class="group-row" data-act="fold"><td colspan="${COLUMNS.length}"><span class="twisty">${isClosed ? "▸" : "▾"}</span> ${esc(project)} <span class="count">${list.length}</span>${groupClose(project, list)}</td></tr>`;
     if (!isClosed) html += list.map((a) => row(a, a.sessionId === currentId, remoteAll)).join("");
     html += `</tbody>`;
   }

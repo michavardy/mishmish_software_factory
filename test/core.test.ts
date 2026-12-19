@@ -8,7 +8,7 @@ import { agentsOfWindow, matchesTab, pickCurrent, stepId, tabTitle } from "../sh
 import { remoteToWeb } from "../shared/git";
 import { pickProject, shortName } from "../shared/naming";
 import { Conversation, entryHtml, MAX_BLOCK } from "../shared/conversation";
-import { applyOverrides, isArchived } from "../shared/overrides";
+import { applyOverrides, idleToClose, isArchived } from "../shared/overrides";
 import { parsePs, ProcessTree, summarize } from "../shared/processes";
 import { TranscriptState } from "../shared/transcript";
 import { AgentInfo } from "../shared/types";
@@ -226,6 +226,25 @@ describe("panel", () => {
     expect(isArchived({ archivedAt: 1_000_500 }, 1_005_000)).toBe(true); // what closing the tab wrote does not bring it back
     expect(isArchived({ archivedAt: 1_000_500 }, 1_060_000)).toBe(false); // a new prompt does
     expect(isArchived({ name: "x" }, 0)).toBe(false);
+  });
+  it("closes only idle agents without a star", () => {
+    const list = [
+      agent({ sessionId: "a", status: "idle" }),
+      agent({ sessionId: "b", status: "idle", priority: true }),
+      agent({ sessionId: "c", status: "done", project: "q" }),
+      agent({ sessionId: "d", status: "working" }),
+      agent({ sessionId: "e", status: "background" }),
+      agent({ sessionId: "f", status: "needs-user" }),
+      agent({ sessionId: "g", status: "broken" }),
+    ];
+    expect(idleToClose(list).map((a) => a.sessionId)).toEqual(["a", "c"]);
+    const html = renderPanel({ updatedAt: 0, projectsDir: "", projects: [], agents: list }, false, new Set());
+    expect(html).toContain('Close idle agents <span class="count">2</span>');
+    expect(html).toContain('data-act="close-idle" data-project="p"');
+    expect(html).toContain("close 1 idle");
+    const none = renderPanel({ updatedAt: 0, projectsDir: "", projects: [], agents: [list[1], list[3]] }, false, new Set());
+    expect(none).toContain('data-act="close-idle" disabled');
+    expect(none).not.toContain("group-btn");
   });
   it("marks the session in front and lists rows in the order shown", () => {
     const state = { updatedAt: 0, projectsDir: "", projects: [], agents };

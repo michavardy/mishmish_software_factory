@@ -162,6 +162,16 @@ A message with an Undo button shows for a few seconds. After that, the session c
 Dev Env asks first when the session is still working, because closing the tab stops the work.
 Dev Env cannot set Claude Code's own "Archive" mark, so the session still shows in Claude Code's Sessions list until you archive it there too.
 
+### Closing the idle agents
+
+The **Close idle agents** button above the table closes every agent that is doing nothing and has no star: grey ring (idle) or green (just finished).
+Each of them is archived as above: its tab in this window is closed and its row leaves the list. Nothing is deleted.
+Agents that are working, wait for a background job, need you or are broken stay, and so does every agent with a star.
+A project heading shows a smaller "close N idle" button that does the same for that project only.
+The button in the title of the Agents section and the command "Dev Env: Close idle agents" do the same as the button above the table.
+A message with an Undo button puts the rows back on the list.
+Another program can do it with the link `vscode://mishmish.dev-env/close-idle`, or `vscode://mishmish.dev-env/close-idle?project=<project name>` for one project.
+
 ### Server manager
 
 The Dev Env drawer has a second foldable section, Servers. It runs the servers you list in a YAML file, each in its own VS Code terminal.

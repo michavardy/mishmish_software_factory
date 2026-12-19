@@ -176,6 +176,11 @@ root.addEventListener("click", (e) => {
     if (rowAgent) select(rowAgent.sessionId, !!act);
     return;
   }
+  if (act.dataset.act === "close-idle") {
+    e.stopPropagation();
+    vscode.postMessage({ type: "closeIdle", project: act.dataset.project });
+    return;
+  }
   if (act.dataset.act === "fold") {
     const project = act.closest<HTMLElement>("tbody")!.dataset.project!;
     if (collapsed.has(project)) collapsed.delete(project);

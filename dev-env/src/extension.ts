@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as vscode from "vscode";
 import { agentsOfWindow, matchesTab, pickCurrent, stepId } from "../../shared/current";
 import * as path from "path";
-import { applyOverrides } from "../../shared/overrides";
+import { applyOverrides, idleToClose } from "../../shared/overrides";
 import { addProject, DATA_DIR, readOverrides, readState, setOverride, STATE_FILE } from "../../shared/store";
 import { State } from "../../shared/types";
 import { isRemoteControlOn, REMOTE_COMMAND, setRemoteControl } from "./remote";
@@ -21,6 +21,7 @@ type FromPanel =
   | { type: "project"; sessionId: string; project: string; isNew?: boolean }
   | { type: "priority"; sessionId: string; priority: boolean }
   | { type: "archive"; sessionId: string }
+  | { type: "closeIdle"; project?: string }
   | { type: "remote"; sessionId: string }
   | { type: "transcript"; sessionId: string }
   | { type: "openUrl"; url: string }
@@ -269,6 +270,49 @@ class AgentsView implements vscode.WebviewViewProvider {
     if (!isElsewhere) await this.open(agent.sessionId);
   }
 
+  /**
+   * Closes every agent that does nothing and has no star: its tab in this window is closed and its row leaves the list.
+   * With a project, only the agents of that project. Nothing is deleted, and Undo puts the rows back.
+   */
+  async closeIdle(project?: string): Promise<void> {
+    const state = this.shownState();
+    if (!state) return;
+    const pool = project ? state.agents.filter((a) => a.project === project) : state.agents;
+    const closing = idleToClose(pool);
+    const where = project ? ` in ${project}` : "";
+    if (!closing.length) {
+      void vscode.window.showInformationMessage(`Dev Env: no idle agent without a star${where}.`);
+      return;
+    }
+    const gone = new Set(closing.map((a) => a.sessionId));
+    const here = agentsOfWindow(state.agents, folders());
+    // A tab carries only a title. It is closed when it can belong to a closed agent of this window and to no agent that stays.
+    const mine = closing.filter((a) => here.includes(a));
+    const staying = here.filter((a) => !gone.has(a.sessionId));
+    const tabs = vscode.window.tabGroups.all
+      .flatMap((g) => g.tabs)
+      .filter((t) => t.input instanceof vscode.TabInputWebview && t.input.viewType.includes("claudeVSCodePanel"))
+      .filter((t) => mine.some((a) => matchesTab(a, t.label)) && !staying.some((a) => matchesTab(a, t.label)));
+
+    const at = Date.now();
+    for (const a of closing) setOverride(a.sessionId, { archivedAt: at });
+    if (this.markedId && gone.has(this.markedId)) this.markedId = undefined;
+    this.push();
+    try {
+      if (tabs.length) await vscode.window.tabGroups.close(tabs);
+    } catch (e: any) {
+      log(`close idle: closing the tabs failed: ${e?.message ?? e}`);
+    }
+    log(`closed ${closing.length} idle agent(s)${where}, ${tabs.length} tab(s): ${closing.map((a) => a.sessionId.slice(0, 8)).join(" ")}`);
+
+    const n = closing.length;
+    const choice = await vscode.window.showInformationMessage(`Dev Env: closed ${n} idle agent${n === 1 ? "" : "s"}${where}.`, "Undo");
+    if (choice !== "Undo") return;
+    for (const a of closing) setOverride(a.sessionId, { archivedAt: undefined });
+    this.push();
+    log(`close idle undone: ${n} agent(s) back on the list`);
+  }
+
   private onMessage(m: FromPanel): void {
     switch (m.type) {
       case "ready":
@@ -294,6 +338,9 @@ class AgentsView implements vscode.WebviewViewProvider {
         return;
       case "archive":
         void this.archive(m.sessionId);
+        return;
+      case "closeIdle":
+        void this.closeIdle(m.project);
         return;
       case "transcript":
         this.showTranscript(m.sessionId);
@@ -321,6 +368,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("devEnv.nextAgent", () => provider.jump(1)),
     vscode.commands.registerCommand("devEnv.previousAgent", () => provider.jump(-1)),
     vscode.commands.registerCommand("devEnv.archiveAgent", () => provider.archive()),
+    vscode.commands.registerCommand("devEnv.closeIdleAgents", () => provider.closeIdle()),
     vscode.commands.registerCommand("devEnv.newAgent", () => provider.newSession()),
     vscode.commands.registerCommand("devEnv.remoteControlAll", () => provider.toggleRemoteAll()),
     vscode.commands.registerCommand("devEnv.showTranscript", () => provider.showTranscript()),
@@ -331,6 +379,8 @@ export function activate(context: vscode.ExtensionContext): void {
         const session = new URLSearchParams(uri.query).get("session") ?? "";
         log(`link ${uri.path} ${session}`);
         if (uri.path === "/transcript" && /^[0-9a-f-]{8,64}$/i.test(session)) provider.showTranscript(session);
+        // vscode://mishmish.dev-env/close-idle?project=<name>: the same as the button, for a script or another agent.
+        if (uri.path === "/close-idle") void provider.closeIdle(new URLSearchParams(uri.query).get("project") || undefined);
       },
     }),
     vscode.window.tabGroups.onDidChangeTabs(() => provider.tabChanged()),

@@ -405,3 +405,34 @@ code {
 .phone-btn {
   margin-right: 0;
 }
+
+/* Close idle agents */
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 6px;
+}
+.bar-btn,
+.group-btn {
+  font: inherit;
+  font-size: 11px;
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.bar-btn:hover:not(:disabled),
+.group-btn:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+.bar-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.group-btn {
+  float: right;
+  font-weight: 400;
+  padding: 0 6px;
+}

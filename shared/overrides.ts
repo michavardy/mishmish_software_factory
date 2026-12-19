@@ -28,3 +28,11 @@ export function applyOverrides(state: State, overrides: Overrides): State {
   );
   return { ...state, agents, projects };
 }
+
+/**
+ * The agents that "Close idle agents" closes: those that do nothing (idle, or finished a moment ago) and have no star.
+ * A working agent, one that waits for a job or for the user, and a broken one all stay.
+ */
+export function idleToClose<T extends { status: string; priority: boolean }>(agents: T[]): T[] {
+  return agents.filter((a) => (a.status === "idle" || a.status === "done") && !a.priority);
+}
