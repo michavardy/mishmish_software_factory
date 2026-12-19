@@ -2,7 +2,7 @@
   "name": "dev-env",
   "displayName": "Dev Env",
   "description": "A side panel that lists every Claude Code session as an agent, and starts, stops and watches your local servers.",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "publisher": "mishmish",
   "license": "MIT",
   "repository": {
@@ -75,7 +75,8 @@
       },
       {
         "command": "devEnv.closeIdleAgents",
-        "title": "Dev Env: Close idle agents (all that do nothing and have no star)",
+        "title": "Prune",
+        "category": "Dev Env",
         "icon": "$(close-all)"
       },
       {

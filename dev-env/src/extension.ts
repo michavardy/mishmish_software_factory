@@ -5,12 +5,12 @@ import * as vscode from "vscode";
 import { agentsOfWindow, matchesTab, pickCurrent, stepId } from "../../shared/current";
 import * as path from "path";
 import { applyOverrides, idleToClose } from "../../shared/overrides";
-import { addProject, DATA_DIR, readOverrides, readState, setOverride, STATE_FILE } from "../../shared/store";
-import { State } from "../../shared/types";
+import { addProject, DATA_DIR, ORDER_FILE, readOrder, readOverrides, readState, setOverride, STATE_FILE, writeJson } from "../../shared/store";
+import { AgentInfo, PanelOrder, State } from "../../shared/types";
 import { isRemoteControlOn, REMOTE_COMMAND, setRemoteControl } from "./remote";
 import { ServerManager, ServersView } from "./servers/manager";
 import { Transcripts } from "./transcript";
-import { visibleOrder } from "./webview/render";
+import { extendOrder, visibleOrder } from "./webview/render";
 
 /** Messages the panel sends. */
 type FromPanel =
@@ -105,6 +105,23 @@ class AgentsView implements vscode.WebviewViewProvider {
     return this.markedId;
   }
 
+  /** The kept order of the table, with anything new added at the end and saved. */
+  private order(state: State | undefined): PanelOrder {
+    const kept = readOrder();
+    if (!state) return kept;
+    const next = extendOrder(kept, state.agents);
+    if (next !== kept) {
+      // Sessions that are long gone would make the file grow for ever.
+      if (next.agents.length > 2000) next.agents = next.agents.slice(-1500);
+      try {
+        writeJson(ORDER_FILE, next);
+      } catch {
+        /* the order still holds for this draw */
+      }
+    }
+    return next;
+  }
+
   /** Sends the state to the panel when it changed. */
   push(force = false): void {
     if (!this.view?.visible) return;
@@ -116,10 +133,11 @@ class AgentsView implements vscode.WebviewViewProvider {
     const isStale = !state || now - state.updatedAt > 20_000;
     const currentId = this.currentId(state);
     const remoteAll = isRemoteControlOn();
-    const body = JSON.stringify([state?.agents, state?.projects, isStale, currentId, remoteAll]);
+    const order = this.order(state);
+    const body = JSON.stringify([state?.agents, state?.projects, isStale, currentId, remoteAll, order]);
     if (!force && body === this.lastSent) return;
     this.lastSent = body;
-    void this.view.webview.postMessage({ type: "state", state, isStale, currentId, remoteAll });
+    void this.view.webview.postMessage({ type: "state", state, isStale, currentId, remoteAll, order });
   }
 
   /** Another tab came to the front: mark its row at once. */
@@ -136,7 +154,7 @@ class AgentsView implements vscode.WebviewViewProvider {
     if (!state) return;
     // Only sessions of this window: opening one that runs in another window would start it a second time here.
     const mine = agentsOfWindow(state.agents, folders());
-    const order = visibleOrder(mine, this.collapsed);
+    const order = visibleOrder(mine, this.collapsed, this.order(state));
     const target = stepId(order, this.currentId(state), step);
     if (!target) {
       void vscode.window.showInformationMessage("Dev Env: there is no other session to go to.");
@@ -220,6 +238,15 @@ class AgentsView implements vscode.WebviewViewProvider {
     return read && applyOverrides(read, readOverrides());
   }
 
+  /** The Claude tabs of a session in this window. Tabs carry only a title: when another session has the same title, one tab and not all of them. */
+  private tabsOf(agent: AgentInfo, here: AgentInfo[]): vscode.Tab[] {
+    const tabs = vscode.window.tabGroups.all
+      .flatMap((g) => g.tabs)
+      .filter((t) => t.input instanceof vscode.TabInputWebview && t.input.viewType.includes("claudeVSCodePanel") && matchesTab(agent, t.label));
+    const isShared = tabs.length > 0 && here.some((a) => a !== agent && matchesTab(a, tabs[0].label));
+    return isShared ? [tabs.find((t) => t.isActive) ?? tabs[0]] : tabs;
+  }
+
   /**
    * Archives a session: closes its Claude tab in this window and takes it off the list.
    * Without an id it archives the marked row. The session comes back when it is used again.
@@ -239,17 +266,10 @@ class AgentsView implements vscode.WebviewViewProvider {
       if (ok !== "Archive") return;
     }
 
-    // Tabs carry only a title. When another session has the same title, close one tab and not all of them.
-    const tabs = isElsewhere
-      ? []
-      : vscode.window.tabGroups.all
-          .flatMap((g) => g.tabs)
-          .filter((t) => t.input instanceof vscode.TabInputWebview && t.input.viewType.includes("claudeVSCodePanel") && matchesTab(agent, t.label));
-    const isShared = tabs.length > 0 && here.some((a) => a !== agent && matchesTab(a, tabs[0].label));
-    const toClose = isShared ? [tabs.find((t) => t.isActive) ?? tabs[0]] : tabs;
+    const toClose = isElsewhere ? [] : this.tabsOf(agent, here);
 
     // The row below takes the mark, so the keys can go on from there.
-    const order = visibleOrder(here, this.collapsed);
+    const order = visibleOrder(here, this.collapsed, this.order(state));
     const next = order.length > 1 ? stepId(order, agent.sessionId, 1) : undefined;
     setOverride(agent.sessionId, { archivedAt: Date.now() });
     if (this.markedId === agent.sessionId) this.markedId = next;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { withRemoteControl } from "../dev-env/src/remote";
 import { parseConfig, statusOf } from "../dev-env/src/servers/config";
 import { renderServers } from "../dev-env/src/servers/render";
-import { groupAgents, renderMenu, renderPanel, visibleOrder } from "../dev-env/src/webview/render";
+import { extendOrder, groupAgents, renderMenu, renderPanel, visibleOrder } from "../dev-env/src/webview/render";
 import { withBand, withoutBand } from "../session_ux/src/promptBox";
 import { agentsOfWindow, matchesTab, pickCurrent, stepId, tabTitle } from "../shared/current";
 import { remoteToWeb } from "../shared/git";
@@ -103,6 +103,20 @@ describe("remote control", () => {
     const state = { updatedAt: 0, projectsDir: "", projects: [], agents: [{ sessionId: "1", live: true, status: "idle", name: "A", autoName: "A", nameIsUser: false, project: "p", autoProject: "p", projectIsUser: false, priority: false, cwd: "", urls: [], processes: [], outputs: [], lastEventAt: 1 } as AgentInfo] };
     expect(renderPanel(state, false, new Set())).toContain('class="tag-btn phone-btn" data-act="remote"');
     expect(renderPanel(state, false, new Set(), undefined, true)).toContain('class="tag-btn phone-btn user" data-act="remote"');
+  });
+});
+
+describe("kept order", () => {
+  const mk = (sessionId: string, project: string, extra: Partial<AgentInfo> = {}) =>
+    ({ sessionId, live: true, status: "idle", name: sessionId, autoName: sessionId, nameIsUser: false, project, autoProject: project, projectIsUser: false, priority: false, cwd: "", urls: [], processes: [], outputs: [], lastEventAt: 1, ...extra }) as AgentInfo;
+  it("keeps projects and agents in place whatever their status, and adds new ones at the end", () => {
+    const order = { projects: ["b", "a"], agents: ["2", "1", "3"] };
+    const agents = [mk("1", "a", { priority: true, status: "needs-user", lastEventAt: 99 }), mk("2", "b"), mk("3", "a"), mk("4", "b", { status: "working", lastEventAt: 50 }), mk("5", "c", { priority: true })];
+    expect(visibleOrder(agents, new Set(), order)).toEqual(["2", "4", "1", "3", "5"]);
+    expect(groupAgents(agents, order).map(([p]) => p)).toEqual(["b", "a", "c"]);
+    const next = extendOrder(order, agents);
+    expect(next).toEqual({ projects: ["b", "a", "c"], agents: ["2", "1", "3", "5", "4"] });
+    expect(extendOrder(next, agents)).toBe(next); // nothing new: nothing to save
   });
 });
 
@@ -239,7 +253,7 @@ describe("panel", () => {
     ];
     expect(idleToClose(list).map((a) => a.sessionId)).toEqual(["a", "c"]);
     const html = renderPanel({ updatedAt: 0, projectsDir: "", projects: [], agents: list }, false, new Set());
-    expect(html).toContain('Close idle agents <span class="count">2</span>');
+    expect(html).toContain('Prune <span class="count">2</span>');
     expect(html).toContain('data-act="close-idle" data-project="p"');
     expect(html).toContain("close 1 idle");
     const none = renderPanel({ updatedAt: 0, projectsDir: "", projects: [], agents: [list[1], list[3]] }, false, new Set());

@@ -73,6 +73,12 @@ export interface SessionOverride {
   archivedAt?: number;
 }
 
+/** The order the panel shows projects and agents in. New ones are added at the end, so nothing moves by itself. */
+export interface PanelOrder {
+  projects: string[];
+  agents: string[];
+}
+
 export interface Overrides {
   sessions: Record<string, SessionOverride>;
   /** Project names the user typed that match no folder. */

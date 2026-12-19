@@ -1,6 +1,6 @@
 // State -> HTML of the Agents table. Pure, so tests and the preview page use it without VS Code.
 import { idleToClose } from "../../../shared/overrides";
-import type { AgentInfo, AgentStatus, State } from "../../../shared/types";
+import type { AgentInfo, AgentStatus, PanelOrder, State } from "../../../shared/types";
 
 export function esc(s: unknown): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -36,7 +36,7 @@ function link(label: string, attrs: string, title = ""): string {
 
 function row(a: AgentInfo, isCurrent: boolean, remoteAll: boolean): string {
   const status = `<span class="status ${a.status}" title="${esc(STATUS_LABEL[a.status] + (a.statusDetail ? ": " + a.statusDetail : ""))}"></span>`;
-  const star = `<button class="star${a.priority ? " on" : ""}" data-act="star" title="${a.priority ? "High priority. Click to remove." : "Click to mark as high priority"}">${a.priority ? "★" : "☆"}</button>`;
+  const star = `<button class="star${a.priority ? " on" : ""}" data-act="star" title="${a.priority ? "High priority: Prune keeps it. Click to remove." : "Click to mark as high priority, so Prune keeps it"}">${a.priority ? "★" : "☆"}</button>`;
   const name = `<span class="name${a.nameIsUser ? " user" : ""}" data-act="name" title="${esc(a.nameIsUser ? `Your name. Automatic name: ${a.autoName}` : "Double-click to rename")}">${esc(a.name)}</span>`;
 
   let branch = `<button class="tag-btn${a.projectIsUser ? " user" : ""}" data-act="project" title="${esc(`Project: ${a.project}${a.projectIsUser ? " (set by you)" : ""}. Click to change.`)}" aria-label="Change project">${TAG_ICON}</button>`;
@@ -69,7 +69,45 @@ function row(a: AgentInfo, isCurrent: boolean, remoteAll: boolean): string {
   return `<tr class="agent${a.live ? "" : " closed"}${isCurrent ? " selected" : ""}"${isCurrent ? ' aria-selected="true"' : ""} draggable="true" data-id="${esc(a.sessionId)}">${cells.map((c, i) => `<td class="c${i}">${c}</td>`).join("")}</tr>`;
 }
 
-export function groupAgents(agents: AgentInfo[]): [string, AgentInfo[]][] {
+/** Where each name stands in a kept order. Names that are not in it come last. */
+function ranks(names: string[]): (name: string) => number {
+  const at = new Map(names.map((n, i) => [n, i]));
+  return (name) => at.get(name) ?? Number.MAX_SAFE_INTEGER;
+}
+
+/**
+ * The kept order with the projects and agents it does not know yet added at the end.
+ * They are added in the order `groupAgents` gives without a kept order: the busiest first.
+ * Returns the same object when nothing was added.
+ */
+export function extendOrder(order: PanelOrder, agents: AgentInfo[]): PanelOrder {
+  const projects = new Set(order.projects);
+  const ids = new Set(order.agents);
+  const next: PanelOrder = { projects: [...order.projects], agents: [...order.agents] };
+  for (const [project, list] of groupAgents(agents)) {
+    if (!projects.has(project)) next.projects.push(project);
+    for (const a of list) if (!ids.has(a.sessionId)) next.agents.push(a.sessionId);
+  }
+  return next.projects.length === order.projects.length && next.agents.length === order.agents.length ? order : next;
+}
+
+/**
+ * Agents by project. With a kept order, projects and agents stay where they are and new ones go to the end.
+ * Without one, the busiest come first.
+ */
+export function groupAgents(agents: AgentInfo[], order?: PanelOrder): [string, AgentInfo[]][] {
+  if (order) {
+    const full = extendOrder(order, agents);
+    const projectRank = ranks(full.projects);
+    const agentRank = ranks(full.agents);
+    const kept = new Map<string, AgentInfo[]>();
+    for (const a of agents) {
+      if (!kept.has(a.project)) kept.set(a.project, []);
+      kept.get(a.project)!.push(a);
+    }
+    for (const list of kept.values()) list.sort((a, b) => agentRank(a.sessionId) - agentRank(b.sessionId));
+    return [...kept.entries()].sort((x, y) => projectRank(x[0]) - projectRank(y[0]));
+  }
   const groups = new Map<string, AgentInfo[]>();
   for (const a of agents) {
     if (!groups.has(a.project)) groups.set(a.project, []);
@@ -94,7 +132,7 @@ function groupClose(project: string, list: AgentInfo[]): string {
   return `<button class="group-btn" data-act="close-idle" data-project="${esc(project)}" title="${esc(`Close the ${n} idle agent${n === 1 ? "" : "s"} of ${project} that ${n === 1 ? "has" : "have"} no star`)}">close ${n} idle</button>`;
 }
 
-export function renderPanel(state: State | undefined, isStale: boolean, collapsed: ReadonlySet<string>, currentId?: string, remoteAll = false): string {
+export function renderPanel(state: State | undefined, isStale: boolean, collapsed: ReadonlySet<string>, currentId?: string, remoteAll = false, order?: PanelOrder): string {
   let html = "";
   if (isStale) {
     html += `<div class="hint">Session UX is not running, so this list is not being updated. Install or enable the <b>Session UX</b> extension, then reload the window.</div>`;
@@ -103,9 +141,9 @@ export function renderPanel(state: State | undefined, isStale: boolean, collapse
   if (!agents.length) return html + (isStale ? "" : `<div class="empty">No Claude Code sessions yet. Start one and it shows up here.</div>`);
 
   const idle = idleToClose(agents).length;
-  html += `<div class="toolbar"><button class="bar-btn" data-act="close-idle"${idle ? "" : " disabled"} title="Close every agent that is doing nothing (idle or just finished) and has no star: its tab is closed and its row leaves this list. Starred, working, waiting and broken agents stay.">Close idle agents${idle ? ` <span class="count">${idle}</span>` : ""}</button></div>`;
+  html += `<div class="toolbar"><button class="bar-btn" data-act="close-idle"${idle ? "" : " disabled"} title="Close every agent that is doing nothing (idle or just finished) and has no star: its tab is closed and its row leaves this list. Starred, working, waiting and broken agents stay.">Prune${idle ? ` <span class="count">${idle}</span>` : ""}</button></div>`;
   html += `<table class="agents"><thead><tr>${COLUMNS.map((c) => `<th>${c}</th>`).join("")}</tr></thead>`;
-  for (const [project, list] of groupAgents(agents)) {
+  for (const [project, list] of groupAgents(agents, order)) {
     const isClosed = collapsed.has(project);
     html += `<tbody class="group${isClosed ? " collapsed" : ""}" data-project="${esc(project)}">`;
     html += `<tr class="group-row" data-act="fold"><td colspan="${COLUMNS.length}"><span class="twisty">${isClosed ? "▸" : "▾"}</span> ${esc(project)} <span class="count">${list.length}</span>${groupClose(project, list)}</td></tr>`;
@@ -116,8 +154,8 @@ export function renderPanel(state: State | undefined, isStale: boolean, collapse
 }
 
 /** Session ids in the order the table shows them, without the rows of folded projects. */
-export function visibleOrder(agents: AgentInfo[], collapsed: ReadonlySet<string>): string[] {
-  return groupAgents(agents.slice())
+export function visibleOrder(agents: AgentInfo[], collapsed: ReadonlySet<string>, order?: PanelOrder): string[] {
+  return groupAgents(agents.slice(), order)
     .filter(([project]) => !collapsed.has(project))
     .flatMap(([, list]) => list.map((a) => a.sessionId));
 }

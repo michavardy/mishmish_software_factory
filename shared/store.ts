@@ -2,12 +2,13 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { Overrides, SessionOverride, State } from "./types";
+import { Overrides, PanelOrder, SessionOverride, State } from "./types";
 
 export const CLAUDE_DIR = path.join(os.homedir(), ".claude");
 export const DATA_DIR = path.join(CLAUDE_DIR, "session-ux");
 export const STATE_FILE = path.join(DATA_DIR, "state.json");
 export const OVERRIDES_FILE = path.join(DATA_DIR, "overrides.json");
+export const ORDER_FILE = path.join(DATA_DIR, "order.json");
 export const LEADER_FILE = path.join(DATA_DIR, "leader.json");
 /** One small file per session, read by the box above the Claude prompt. */
 export const PER_SESSION_DIR = path.join(DATA_DIR, "sessions");
@@ -54,6 +55,11 @@ export function setOverride(sessionId: string, change: SessionOverride): void {
   if (Object.keys(next).length) o.sessions[sessionId] = next;
   else delete o.sessions[sessionId];
   writeJson(OVERRIDES_FILE, o);
+}
+
+export function readOrder(): PanelOrder {
+  const o = readJson<Partial<PanelOrder>>(ORDER_FILE);
+  return { projects: Array.isArray(o?.projects) ? o!.projects : [], agents: Array.isArray(o?.agents) ? o!.agents : [] };
 }
 
 export function addProject(name: string): void {

@@ -1,5 +1,5 @@
 // The Agents table inside the side panel: draws the state and sends the user's changes to the extension.
-import type { AgentInfo, State } from "../../../shared/types";
+import type { AgentInfo, PanelOrder, State } from "../../../shared/types";
 import { renderMenu, renderPanel } from "./render";
 
 interface VsCodeApi {
@@ -17,6 +17,7 @@ let state: State | undefined;
 let isStale = false;
 let currentId: string | undefined;
 let remoteAll = false;
+let order: PanelOrder | undefined;
 let lastHtml = "";
 /** While the user edits a name, picks a project or drags a row, the table is not redrawn under their hands. */
 let busy = false;
@@ -31,7 +32,7 @@ function elementOf(e: Event): Element | null {
 
 function draw(): void {
   if (busy) return;
-  const html = renderPanel(state, isStale, collapsed, currentId, remoteAll);
+  const html = renderPanel(state, isStale, collapsed, currentId, remoteAll, order);
   // Drawing only on change keeps the spinner and the flashing dot from restarting every two seconds.
   if (html === lastHtml) return;
   lastHtml = html;
@@ -270,6 +271,7 @@ window.addEventListener("message", (e: MessageEvent) => {
   isStale = !!e.data.isStale;
   currentId = e.data.currentId;
   remoteAll = !!e.data.remoteAll;
+  order = e.data.order;
   draw();
 });
 

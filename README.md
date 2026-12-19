@@ -19,7 +19,7 @@ The pull request link also needs the [GitHub command line tool](https://cli.gith
 
    ```
    code --install-extension session-ux-0.1.5.vsix
-   code --install-extension dev-env-0.7.0.vsix
+   code --install-extension dev-env-0.10.0.vsix
    ```
 
    You can also use "Extensions: Install from VSIX…" from the VS Code command palette.
@@ -103,7 +103,7 @@ Each row is one Claude Code session.
 | Column | What it shows |
 | --- | --- |
 | Status | Spinner: working. Pulsing blue: the turn is over, but a background job it started (a long command, a monitor, a sub-agent) still runs; when the job ends Claude carries on, and the dot turns green when it finishes. Flashing yellow: the agent needs something from you. Red: broken (an API error, or it stopped in the middle of a task). Green: finished within the last minute. Grey ring: idle. Hover for details. |
-| Star | Click to mark high priority. The star turns yellow and the row moves to the top. |
+| Star | Click to mark high priority. The star turns yellow, and Prune keeps the agent. |
 | Name | The name from Session UX. Double-click to change it. Clear it to go back to the automatic name. |
 | Branch | A tag icon, a phone icon, a bin icon, then the git branch, and the worktree when the session works in one. Click the tag to pick another project from a list, or type a new name and press + to add a project that has no folder. The tag is blue when you chose the project yourself. Click the phone to continue the session on your phone, and the bin to archive it (both below). |
 | Web app | Address and port of a web app the session serves. |
@@ -112,7 +112,7 @@ Each row is one Claude Code session.
 | Logs | Opens the output of a process that the session started in the background. |
 | Output | "transcript" opens the agent's whole conversation in a tab (below). "N files" opens a page with the images and HTML files the session wrote. |
 
-Rows are grouped by project, as Session UX found it. Click a project to fold it. Drag a row onto another project to move the agent there.
+Rows are grouped by project, as Session UX found it. Projects and rows keep their place: nothing moves when a status changes or a star is set, and a new project or session is added at the end. Click a project to fold it. Drag a row onto another project to move the agent there.
 
 ### The transcript of an agent
 
@@ -162,13 +162,13 @@ A message with an Undo button shows for a few seconds. After that, the session c
 Dev Env asks first when the session is still working, because closing the tab stops the work.
 Dev Env cannot set Claude Code's own "Archive" mark, so the session still shows in Claude Code's Sessions list until you archive it there too.
 
-### Closing the idle agents
+### Prune: closing the idle agents
 
-The **Close idle agents** button above the table closes every agent that is doing nothing and has no star: grey ring (idle) or green (just finished).
+The **Prune** button above the table closes every agent that is doing nothing and has no star: grey ring (idle) or green (just finished).
 Each of them is archived as above: its tab in this window is closed and its row leaves the list. Nothing is deleted.
 Agents that are working, wait for a background job, need you or are broken stay, and so does every agent with a star.
 A project heading shows a smaller "close N idle" button that does the same for that project only.
-The button in the title of the Agents section and the command "Dev Env: Close idle agents" do the same as the button above the table.
+The button in the title of the Agents section and the command "Dev Env: Prune" do the same as the button above the table.
 A message with an Undo button puts the rows back on the list.
 Another program can do it with the link `vscode://mishmish.dev-env/close-idle`, or `vscode://mishmish.dev-env/close-idle?project=<project name>` for one project.
 
